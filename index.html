@@ -2864,6 +2864,84 @@ html.duo-rail[data-pack="pop"] .tab-settings.on .tab-lbl{opacity:1;transform:non
  html.duo-rail .tab-settings,
  html.duo-rail[data-pack="pop"] .tab-settings .tab-lbl{transition:none}
 }
+
+/* ===== v33: fixed single-month calendar / porcelain frameless bottom
+   buttons + switch / no tap-focus frame on touch =====
+   Calendar: the old vertical scroll-snap carousel could rest between
+   months (prev month peeking at the top, last row clipped at the
+   bottom, worse after fold/orientation changes). It now renders only
+   the selected month at its natural height — every day, amount and
+   pill fully inside the card, no other month's content. Month
+   switching moved to the header chevrons + horizontal swipe. In the
+   two-column layout the card stretches to the column height and the
+   rows share the extra space, but a row never shrinks below the
+   height its day number + amount + pill need. */
+.home-cal{align-self:stretch;display:flex;flex-direction:column}
+.cal-scroll,html.duo-rail .cal-scroll{height:auto;overflow:visible;scroll-snap-type:none;
+ flex:1;display:flex;flex-direction:column}
+.cal-month{height:auto;flex:1;padding:12px 12px 8px}
+.cal-head{align-items:center}
+.cal-head .cnote{margin-left:10px}
+.cal-nav{margin-left:auto;display:flex;gap:2px;flex:0 0 auto}
+.cal-nav-btn{width:44px;height:44px;min-height:44px;display:grid;place-items:center;
+ border-radius:50%;background:transparent;border:none;box-shadow:none;color:var(--text2)}
+.cal-nav-btn:active{background:var(--card2)}
+.cal-nav-btn.prev svg{transform:rotate(90deg)}
+.cal-nav-btn.next svg{transform:rotate(-90deg)}
+.cal-week{padding:4px 0 2px;line-height:1.35}
+.cal-grid{grid-template-rows:repeat(var(--cal-rows,6),minmax(62px,1fr))}
+.cal-day{padding-top:2px}
+.cal-day .dn{width:30px;height:30px}
+@keyframes calInR{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes calInL{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.cal-scroll.cal-in-r .cal-month{animation:calInR .38s var(--ease) both}
+.cal-scroll.cal-in-l .cal-month{animation:calInL .38s var(--ease) both}
+/* porcelain (white theme): the switch track is drawn by ::before, but
+   the old porcelain rule also painted the whole 54x44 button box
+   white, leaving a larger pill frame around the track. Clear the box
+   and give the track a native grey fill with a white knob. Vivid and
+   editorial had the same white/black track + border reading as a
+   frame on their light/dark sheets, so they get the same treatment;
+   pop keeps its hard border as part of the pack. */
+html[data-pack="porcelain"] .switch{background:transparent;border:none;box-shadow:none}
+html[data-pack="porcelain"] .switch::before{background:rgba(35,39,43,.14);border-color:transparent;
+ box-shadow:inset 0 1px 2px rgba(35,39,43,.10)}
+html[data-pack="porcelain"] .switch i{background:#ffffff;box-shadow:0 2px 6px rgba(35,39,43,.28)}
+html[data-pack="porcelain"] .switch.on{background:transparent}
+html[data-pack="porcelain"] .switch.on::before{background:#23272b}
+html[data-pack="porcelain"] .switch.on i{background:#ffffff}
+html[data-pack="vivid"] .switch::before{background:rgba(28,26,23,.12);border-color:transparent}
+html[data-pack="vivid"] .switch i{background:#ffffff;box-shadow:0 2px 6px rgba(28,26,23,.25)}
+html[data-pack="vivid"] .switch.on i{background:#f6d94c;box-shadow:none}
+html[data-pack="editorial"] .switch::before{background:rgba(255,255,255,.16);border-color:transparent}
+html[data-pack="editorial"] .switch i{background:#d8d8d8}
+/* porcelain bottom buttons: white fill + hairline border + inset
+   highlight on a white bar/sheet read as a square frame around every
+   button. Bottom bar tabs stay bare, ghost/pill buttons become a
+   soft grey fill with no border (selection is a tint + ring), and
+   the sheet's sticky save strip matches the sheet tone instead of
+   sitting on a whiter rectangle. */
+html[data-pack="porcelain"] .tab-btn,html[data-pack="porcelain"] .tab-btn.on{
+ background:transparent;border:none;box-shadow:none}
+html[data-pack="porcelain"] .actionbar .btn.ghost{background:rgba(35,39,43,.06);
+ border-color:transparent;box-shadow:none}
+html[data-pack="porcelain"] .btn.ghost{background:rgba(35,39,43,.05);border-color:transparent;
+ box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-pack="porcelain"] .chan-pills button,html[data-pack="porcelain"] .scope-toggle button{
+ background:rgba(35,39,43,.05);border-color:transparent;box-shadow:none;
+ backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-pack="porcelain"] .chan-pills button.on,html[data-pack="porcelain"] .scope-toggle button.on{
+ background:var(--accent-dim);border-color:transparent;
+ box-shadow:inset 0 0 0 1.5px var(--accent);color:#23272b}
+html[data-pack="porcelain"] .sheet .btn-row{
+ background:linear-gradient(180deg,rgba(233,234,235,0),#e9eaeb 32%)}
+/* a tap must not leave a focus frame behind on touch devices; the
+   keyboard focus ring stays for fine pointers */
+button:focus{outline:none}
+@media (hover:none),(pointer:coarse){
+ button:focus-visible,.card-hit:focus-visible,.accent-wheel:focus-visible{outline:none}}
+@media (prefers-reduced-motion:reduce){
+ .cal-scroll.cal-in-r .cal-month,.cal-scroll.cal-in-l .cal-month{animation:none}}
 </style>
 </head>
 <body>
@@ -4054,60 +4132,90 @@ function txEntriesByDate(){
  });});});});
  return map;
 }
-function calRange(){
- var now=new Date();
- var selIdx=ui.selYear*12+(ui.selMonth-1),nowIdx=now.getFullYear()*12+now.getMonth();
- var start=Math.min(selIdx,nowIdx)-18,end=Math.max(selIdx,nowIdx)+18;
- var months=[];
- for(var i=start;i<=end;i++)months.push({year:Math.floor(i/12),month:i%12+1,idx:i});
- return{months:months,selPos:selIdx-start,nowPos:nowIdx-start};
-}
 function calendarHTML(){
  var byDate=txEntriesByDate();
- var range=calRange();
  var now=new Date(),today=todayStr();
  var isChan=ui.tab==='channel';
  var hasPay=isChan&&data.channels.some(function(ch){return !!ch.payDay;});
  var calSubs=!isChan?data.fixed.filter(function(fx){return fx.enabled&&fx.cycle!=='weekly';}):[];
  var hasSub=calSubs.length>0;
- var blocks=range.months.map(function(mm){
-  var yObj=getYear(mm.year),budget=yObj?monthBudget(yObj,getMonth(mm.year,mm.month)):30000;
-  var first=new Date(mm.year,mm.month-1,1),startDow=first.getDay();
-  var days=new Date(mm.year,mm.month,0).getDate();
-  var dueMap={};
-  if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);});
-  var subMap={};
-  calSubs.forEach(function(fx){
-   fxOccurrences(fx,mm.year+'-'+String(mm.month).padStart(2,'0')+'-01',
-     mm.year+'-'+String(mm.month).padStart(2,'0')+'-'+String(days).padStart(2,'0'))
-   .forEach(function(ds){var dd=+ds.slice(8,10);(subMap[dd]=subMap[dd]||[]).push(fx);});
-  });
-  var cum=0,cells='';
-  for(var i=0;i<42;i++){
-   var day=i-startDow+1;
-   if(day<1||day>days){cells+='<span class="cal-blank"></span>';continue;}
-   var ds=mm.year+'-'+String(mm.month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
-   var entries=byDate[ds]||[];
-   var sum=entries.reduce(function(s,e){return s+(+e.t.amount||0);},0);
-   cum+=sum;
-   var dow=(startDow+day-1)%7;
-   var amt=entries.length?'<span class="amt num'+(sum<0?' neg':(budget>0&&cum>budget?' over':''))+'">'+fmtCompact(sum)+'</span>':'';
-   var dueList=dueMap[day]||[],payMark='';
-   if(dueList.length===1)payMark='<span class="pay-mark" style="background:'+chanColor(dueList[0])+'">'+esc(chanAbbrev(dueList[0].name))+'</span>';
-   else if(dueList.length>1)payMark='<span class="pay-mark multi">'+dueList.map(function(ch){return '<span class="pay-dot" style="background:'+chanColor(ch)+'"></span>';}).join('')+'×'+dueList.length+'</span>';
-   var subList=subMap[day]||[],subMark='';
-   if(subList.length===1)subMark='<span class="pay-mark sub-mark">'+esc(chanAbbrev(subList[0].name))+'</span>';
-   else if(subList.length>1)subMark='<span class="pay-mark sub-mark">固定×'+subList.length+'</span>';
-   cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'" aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name;}).join('、'))+'繳款日':'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
-  }
-  var isCur=mm.year===now.getFullYear()&&mm.month===now.getMonth()+1;
-  return '<section class="cal-month" data-y="'+mm.year+'" data-m="'+mm.month+'">'+
-   '<div class="cal-head"><span class="cm num">'+mm.month+'月</span><span class="cy num">'+mm.year+'年</span>'+
-   '<span class="cnote">'+(hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款日':(hasSub?'<span style="color:var(--danger);font-weight:750">●</span> 固定支出扣款':(isCur?'本月':'上下滑動切換月份')))+'</span></div>'+
-   '<div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>'+
-   '<div class="cal-grid">'+cells+'</div></section>';
- }).join('');
- return '<div class="cal-scroll'+((hasPay||hasSub)?' chan':'')+'" id="cal-scroll" data-sel-pos="'+range.selPos+'" data-now-pos="'+range.nowPos+'">'+blocks+'</div>';
+ /* one month only, at its natural height: no scroll carousel, so no
+    prev/next month can peek in and no row can be clipped */
+ var mm={year:ui.selYear,month:ui.selMonth};
+ var yObj=getYear(mm.year),budget=yObj?monthBudget(yObj,getMonth(mm.year,mm.month)):30000;
+ var first=new Date(mm.year,mm.month-1,1),startDow=first.getDay();
+ var days=new Date(mm.year,mm.month,0).getDate();
+ var weeks=Math.ceil((startDow+days)/7);
+ var dueMap={};
+ if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);});
+ var subMap={};
+ calSubs.forEach(function(fx){
+  fxOccurrences(fx,mm.year+'-'+String(mm.month).padStart(2,'0')+'-01',
+    mm.year+'-'+String(mm.month).padStart(2,'0')+'-'+String(days).padStart(2,'0'))
+  .forEach(function(ds){var dd=+ds.slice(8,10);(subMap[dd]=subMap[dd]||[]).push(fx);});
+ });
+ var cum=0,cells='';
+ for(var i=0;i<weeks*7;i++){
+  var day=i-startDow+1;
+  if(day<1||day>days){cells+='<span class="cal-blank"></span>';continue;}
+  var ds=mm.year+'-'+String(mm.month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  var entries=byDate[ds]||[];
+  var sum=entries.reduce(function(s,e){return s+(+e.t.amount||0);},0);
+  cum+=sum;
+  var dow=(startDow+day-1)%7;
+  var amt=entries.length?'<span class="amt num'+(sum<0?' neg':(budget>0&&cum>budget?' over':''))+'">'+fmtCompact(sum)+'</span>':'';
+  var dueList=dueMap[day]||[],payMark='';
+  if(dueList.length===1)payMark='<span class="pay-mark" style="background:'+chanColor(dueList[0])+'">'+esc(chanAbbrev(dueList[0].name))+'</span>';
+  else if(dueList.length>1)payMark='<span class="pay-mark multi">'+dueList.map(function(ch){return '<span class="pay-dot" style="background:'+chanColor(ch)+'"></span>';}).join('')+'×'+dueList.length+'</span>';
+  var subList=subMap[day]||[],subMark='';
+  if(subList.length===1)subMark='<span class="pay-mark sub-mark">'+esc(chanAbbrev(subList[0].name))+'</span>';
+  else if(subList.length>1)subMark='<span class="pay-mark sub-mark">固定×'+subList.length+'</span>';
+  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'" aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name;}).join('、'))+'繳款日':'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
+ }
+ var isCur=mm.year===now.getFullYear()&&mm.month===now.getMonth()+1;
+ var note=hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款日'
+  :(hasSub?'<span style="color:var(--danger);font-weight:750">●</span> 固定支出扣款'
+  :(isCur?'本月':''));
+ return '<div class="cal-scroll'+((hasPay||hasSub)?' chan':'')+'" id="cal-scroll">'+
+  '<section class="cal-month" data-y="'+mm.year+'" data-m="'+mm.month+'">'+
+  '<div class="cal-head"><span class="cm num">'+mm.month+'月</span><span class="cy num">'+mm.year+'年</span>'+
+  (note?'<span class="cnote">'+note+'</span>':'')+
+  '<span class="cal-nav"><button class="cal-nav-btn prev" data-cal-prev aria-label="上個月">'+icon('chev',20)+'</button>'+
+  '<button class="cal-nav-btn next" data-cal-next aria-label="下個月">'+icon('chev',20)+'</button></span></div>'+
+  '<div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>'+
+  '<div class="cal-grid" style="--cal-rows:'+weeks+'">'+cells+'</div></section></div>';
+}
+function bindCalendar(dir){
+ var cal=document.getElementById('cal-scroll');if(!cal)return;
+ if(dir)cal.classList.add(dir>0?'cal-in-r':'cal-in-l');
+ var prev=cal.querySelector('[data-cal-prev]'),next=cal.querySelector('[data-cal-next]');
+ if(prev)prev.onclick=function(){shiftSelMonth(-1);};
+ if(next)next.onclick=function(){shiftSelMonth(1);};
+ /* horizontal swipe switches month; the click that follows a swipe
+    must not also open the day under the finger */
+ var sx=0,sy=0,swiped=0;
+ cal.addEventListener('touchstart',function(e){
+  var t=e.changedTouches[0];sx=t.clientX;sy=t.clientY;},{passive:true});
+ cal.addEventListener('touchend',function(e){
+  var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){
+   swiped=Date.now();shiftSelMonth(dx<0?1:-1);}
+ },{passive:true});
+ cal.addEventListener('click',function(e){
+  if(Date.now()-swiped<400)return;
+  var dayBtn=e.target.closest?e.target.closest('[data-day]'):null;
+  if(dayBtn)openDaySheet(dayBtn.dataset.day);
+ });
+}
+function setSelMonth(y,m,dir){
+ ui.selYear=y;ui.selMonth=m;
+ var cal=document.getElementById('cal-scroll');
+ if(cal){cal.outerHTML=calendarHTML();bindCalendar(dir);}
+ updateHero();
+}
+function shiftSelMonth(d){
+ var idx=ui.selYear*12+(ui.selMonth-1)+d;
+ setSelMonth(Math.floor(idx/12),idx%12+1,d);
 }
 var CHAN_COLORS={
  glass:['#38bdf8','#7dd3fc','#2dd4bf','#60a5fa','#bae6fd','#22d3ee','#f6c177','#ff9d8a'],
@@ -4343,7 +4451,7 @@ var AI_VOICE_PROMPT='你是記帳助理。把我說的一句話拆成一筆支�
 '3. category 從這些支項選一個最接近的：餐費、交通、購物、娛樂、醫療、學習、寵物、閒錢。都不像就填閒錢。（可改成你自己的支項名稱）\n'+
 '4. channel 從這些渠道選一個：現金、信用卡。沒提到付款方式就填現金。（可改成你自己的渠道名稱）\n'+
 '5. date：沒說日期就填今天；說昨天、前天、上週幾，就依今天日期換算成 YYYY-MM-DD。\n'+
-'6. 只輸出那一行參數，其他什麼都不要：不要解釋、不要引號、不要換行、不要用程式碼框包起來。\n'+
+'6. 只輸出那一行參數，其他什麼都不要：不要解釋、不要引號、不要換行、不要用程式碼框包起來，符號一律用半形 = 和 &，不要用全形＝＆。\n'+
 '範例輸出：ai=1&item=咖啡&amount=120&category=餐費&channel=現金&date=2026-01-15\n'+
 '今天是：（在捷徑裡把這裡換成「目前日期」變數）\n'+
 '我說的話：（在捷徑裡把這裡換成「聽寫文字」結果變數）';
@@ -4411,12 +4519,13 @@ function themeHTML(){
  '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「AI 記一筆」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
- '<li>加入動作「<b>文字</b>」，內容先貼這個 App 的分享連結，<b>緊接著</b>「<b>?</b>」（網址和 ? 之間不要有空格），最後接「使用模型」的結果變數。</li>'+
+ '<li>加入動作「<b>URL 編碼</b>」，輸入選「使用模型」的結果。<b>這步不能省</b>：模型回傳裡有中文和符號，沒編碼就直接開網址，後面整段常常被丟掉，表單就會是空的。</li>'+
+ '<li>加入動作「<b>文字</b>」，內容先貼這個 App 的分享連結，<b>緊接著</b>「<b>?ai=1&</b>」（網址和 ? 之間不要有空格），最後接「URL 編碼」的結果變數。</li>'+
  '<li>加入動作「<b>開啟 URL</b>」，對象選上一步的文字。</li>'+
  '<li>之後喊「嘿 Siri，AI 記一筆」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」，App 會跳出填好的表單，確認後儲存。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
  '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試填入（咖啡 120）</button></div>'+
- '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用同一種開法。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的。先決定平常要用哪種（建議把分享連結加到主畫面，之後都點圖示開），捷徑的網址也要用同一個，帳才不會記到另一邊。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。</p></div></section>'+
+ '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用同一種開法。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的。先決定平常要用哪種（建議把分享連結加到主畫面，之後都點圖示開），捷徑的網址也要用同一個，帳才不會記到另一邊。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。若表單跳出來卻沒填，表單上方會寫實際收到什麼，照著檢查哪一步沒接好。</p></div></section>'+
  '<section class="section"><h2>關於</h2><p class="desc">你不理錢錢不理你 · 資料格式版本 <span class="num">v'+data.schemaVersion+'</span>，之後升級雲端同步或上架時，備份檔可直接搬移。</p></section>';
 }
 
@@ -4551,30 +4660,12 @@ function bindExtra(){
 function bind(){
  var v=ui.view;
  bindExtra();
- var cal=document.getElementById('cal-scroll');
- if(cal){
-  cal.scrollTop=(+cal.dataset.selPos)*cal.clientHeight;
-  var ticking=false;
-  cal.addEventListener('scroll',function(){
-   if(ticking)return;ticking=true;
-   requestAnimationFrame(function(){
-    ticking=false;
-    var idx=Math.round(cal.scrollTop/cal.clientHeight);
-    var block=cal.children[idx];if(!block)return;
-    var y=+block.dataset.y,m=+block.dataset.m;
-    if(y!==ui.selYear||m!==ui.selMonth){ui.selYear=y;ui.selMonth=m;updateHero();}
-   });
-  },{passive:true});
-  cal.addEventListener('click',function(e){
-   var dayBtn=e.target.closest?e.target.closest('[data-day]'):null;
-   if(dayBtn)openDaySheet(dayBtn.dataset.day);
-  });
- }
+ bindCalendar();
  var todayBtn=document.getElementById('btn-today');
  if(todayBtn)todayBtn.onclick=function(){
-  var c=document.getElementById('cal-scroll');if(!c)return;
-  var top=(+c.dataset.nowPos)*c.clientHeight;
-  if(REDUCED)c.scrollTop=top;else c.scrollTo({top:top,behavior:'smooth'});
+  var now=new Date();
+  var dir=(now.getFullYear()*12+now.getMonth())-(ui.selYear*12+(ui.selMonth-1));
+  setSelMonth(now.getFullYear(),now.getMonth()+1,dir>0?1:(dir<0?-1:0));
  };
  var heroEdit=document.getElementById('hero-edit');
  if(heroEdit)heroEdit.onclick=function(e){stop(e);
@@ -5835,24 +5926,45 @@ function ensureCurrentMonth(){
 function parseShortcutParams(){
  var raw=((location.search||'').replace(/^\?/,'')+'&'+
   (location.hash||'').replace(/^#/,''));
- try{raw=decodeURIComponent(raw.replace(/\+/g,' '));}catch(e){}
- raw=raw.replace(/```[a-z]*/gi,' ').replace(/["'\u201c\u201d\u2018\u2019]/g,'')
-  .replace(/[\uff06\uff1b;]/g,'&');
- var keymap={'\u54c1\u9805':'item','\u9805\u76ee':'item','\u5167\u5bb9':'item',
-  '\u91d1\u984d':'amount','\u652f\u9805':'category','\u5206\u985e':'category',
-  '\u6e20\u9053':'channel','\u652f\u4ed8\u65b9\u5f0f':'channel',
-  '\u4ed8\u6b3e\u65b9\u5f0f':'channel','\u65e5\u671f':'date'};
+ var dec=function(t){try{return decodeURIComponent(t.replace(/\+/g,' '));}catch(e){return t;}};
+ raw=dec(raw);
+ /* the shortcut URL-encodes the model output as one blob, so the
+    separators arrive as %3D / %26 and need a second decode */
+ if(/%3d|%26/i.test(raw))raw=dec(raw);
+ /* the model returned JSON despite the prompt: parse it before the
+    quote-stripping below would break it */
+ var jm=raw.match(/\{[\s\S]*\}/);
+ if(jm){try{
+  var jo=JSON.parse(jm[0]),jout={};
+  ['item','amount','category','channel','date','voice'].forEach(function(k){
+   if(jo[k]!=null)jout[k]=String(jo[k]);});
+  var jmap={'品項':'item','項目':'item','內容':'item','金額':'amount',
+   '支項':'category','分類':'category','渠道':'channel',
+   '支付方式':'channel','付款方式':'channel','日期':'date'};
+  Object.keys(jmap).forEach(function(k){
+   if(jo[k]!=null&&jout[jmap[k]]==null)jout[jmap[k]]=String(jo[k]);});
+  if(jout.item||jout.amount){
+   jout.ai='1';jout._raw=raw.trim().slice(0,80);return jout;}
+ }catch(e){}}
+ raw=raw.replace(/```[a-z]*/gi,' ').replace(/["'“”‘’]/g,'')
+  .replace(/[＆；;｜|]/g,'&').replace(/＝/g,'=');
+ var keymap={'品項':'item','項目':'item','內容':'item',
+  '金額':'amount','支項':'category','分類':'category',
+  '渠道':'channel','支付方式':'channel',
+  '付款方式':'channel','日期':'date'};
  var out={},m;
- var re=/(ai|voice|item|amount|category|channel|date|\u54c1\u9805|\u9805\u76ee|\u5167\u5bb9|\u91d1\u984d|\u652f\u9805|\u5206\u985e|\u6e20\u9053|\u652f\u4ed8\u65b9\u5f0f|\u4ed8\u6b3e\u65b9\u5f0f|\u65e5\u671f)\s*[:=\uff1a]\s*([^&\n\r]*)/gi;
+ var re=/(ai|voice|item|amount|category|channel|date|品項|項目|內容|金額|支項|分類|渠道|支付方式|付款方式|日期)\s*[:=：]\s*([^&\n\r，,、]*)/gi;
  while((m=re.exec(raw))!==null){
   var k=keymap[m[1]]||m[1].toLowerCase();
-  var v=m[2].trim().replace(/[\u3002.]+$/,'');
+  var v=m[2].trim().replace(/[。.]+$/,'');
   if(v&&out[k]==null)out[k]=v;
  }
  if(!Object.keys(out).length){
   var txt=raw.replace(/&/g,' ').trim();
   if(txt&&txt.length<=80&&txt.indexOf('=')<0)out.voice=txt;
  }
+ /* kept for the diagnostic note when nothing could be filled */
+ out._raw=raw.replace(/&+/g,'&').replace(/^&|&$/g,'').trim().slice(0,80);
  return out;
 }
 function handleVoiceParams(){
@@ -5864,8 +5976,13 @@ function handleVoiceParams(){
  if(voice)parsed=parseVoice(voice);
  if(item)parsed.item=item;
  if(amount!=null&&amount!==''){
-  parsed.amount=parseFloat(String(amount).replace(/,/g,''));
+  parsed.amount=parseFloat(String(amount).replace(/[^0-9.\-]/g,''));
   if(isNaN(parsed.amount)){var cn=parseChineseAmount(String(amount));parsed.amount=cn?cn.amount:null;}
+ }
+ /* model sometimes packs the amount into the item (咖啡 120) */
+ if(parsed.item&&parsed.amount==null){
+  var pv=parseVoice(parsed.item);
+  if(pv.amount!=null){parsed.amount=pv.amount;if(pv.item)parsed.item=pv.item;}
  }
  var chanName=q.channel,catName=q.category,dateParam=q.date;
  /* clear params first so a refresh / reopen never records twice */
@@ -5885,7 +6002,9 @@ function handleVoiceParams(){
   if(!aiCh)aiCh=channelById('cash');
   var notes=[(parsed.item||parsed.amount!=null)
    ?'AI 已幫你填好，請確認沒錯再按儲存。'
-   :'捷徑有開啟 App，但沒收到品項和金額，請手動補上；也檢查捷徑裡「文字」那格，網址和 ? 之間不要有空格，? 後面要接「使用模型」的結果。'];
+   :'捷徑有開啟 App，但沒收到品項和金額'+((q._raw&&q._raw!=='ai=1')
+     ?'（實際收到的是「'+q._raw+'」）':'（「使用模型」那步好像沒有回傳內容）')
+     +'。檢查捷徑：使用模型後要加「URL 編碼」，「文字」那格是網址+?ai=1&+編碼結果，網址和 ? 之間不要有空格。也可以先手動補上。'];
   if(catName&&!catMatched)notes.push('支項「'+catName+'」配不到現有支項，先放在「'+aiCat.name+'」，可自行改選。');
   else if(catName&&aiCat.name!==catName)notes.push('支項「'+catName+'」已對應到「'+aiCat.name+'」。');
   if(chanName&&!chanMatched)notes.push('渠道「'+chanName+'」配不到現有渠道，先用「'+aiCh.name+'」，可自行改選。');
