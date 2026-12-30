@@ -2674,6 +2674,107 @@ html.duo-rail .fab{right:calc(var(--rail-w) + 18px)}
  html.duo-rail .tab-btn,html.duo-rail .tab-plus,
  html.duo-rail .tab-settings{transition:none}
 }
+
+/* ===== v28: Duo rail menu lower + per-pack rail motion =====
+   Real-device shot: the island (time / battery / wifi) sat on the first
+   rail item — the reserve was too small and the group started right
+   under it. Reserve grows to ~192pt (island height + gap) and the menu
+   group centres in the space below it, slightly low; settings keeps the
+   foot. Each pack's bottom-bar motion is ported to the vertical rail:
+   glass capsule grows taller + glows, porcelain notch valley + dot
+   glide down the rail's left edge, editorial square block pushes
+   taller, pop hard-shadow block slides; vivid's 3D icon already worked.
+   Plus-stillness rules (vivid / pop / porcelain) are unchanged. */
+@property --notch-y{syntax:'<length>';inherits:true;initial-value:300px}
+@property --bubble-y{syntax:'<length>';inherits:true;initial-value:300px}
+html.duo-rail{--rail-cam:max(192px,calc(var(--safe-t) + 140px))}
+/* menu group centred below the island reserve (two auto margins split
+   the free space; the deep top reserve keeps it slightly low) */
+html.duo-rail #tab-budget{margin-top:auto}
+html.duo-rail .actionbar .btn:first-child{margin-top:auto}
+html.duo-rail .actionbar .btn:last-child{margin-bottom:auto}
+/* --- 黑化 glass: selected capsule stretches taller and glows --- */
+html.duo-rail[data-pack="glass"] .tab-btn{height:60px;border-radius:999px;
+ transition:height .62s var(--spring),background .38s,color .3s,box-shadow .45s ease}
+html.duo-rail[data-pack="glass"] .tab-btn.on{height:88px;
+ box-shadow:0 0 26px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.22),
+ inset 0 -1px 0 rgba(0,0,0,.35)}
+html.duo-rail[data-pack="glass"] .tab-btn.on .tab-ic{
+ filter:drop-shadow(0 0 10px var(--accent-glow))}
+/* --- 極簡 editorial: square block pushes taller, one smooth shove with
+       a slight rebound; the plus is carried like on the bottom bar --- */
+html.duo-rail[data-pack="editorial"] .tab-btn{height:58px;border-radius:6px;
+ transition:height .52s cubic-bezier(.22,1.16,.36,1),background .3s ease,color .3s ease}
+html.duo-rail[data-pack="editorial"] .tab-btn.on{height:92px}
+html.duo-rail[data-pack="editorial"] .tab-btn svg{
+ transition:transform .45s cubic-bezier(.22,1.16,.36,1),color .3s ease}
+html.duo-rail[data-pack="editorial"] .tab-btn.on svg{transform:scale(1.06)}
+/* --- 霧白 porcelain: frosted rail whose left edge dips in an S-curve
+       valley beside the selected tab, dot tangent to the edge inside
+       it; JS (placeNotch) glides valley + dot vertically --- */
+html.duo-rail[data-pack="porcelain"] .tabbar{background:transparent;
+ backdrop-filter:none;-webkit-backdrop-filter:none;border-left:none}
+html.duo-rail[data-pack="porcelain"] .tab-notch{display:block;position:absolute;
+ inset:0;z-index:0;pointer-events:none;border-radius:0;
+ background:rgba(255,255,255,.84);
+ backdrop-filter:blur(30px) saturate(1.12);
+ -webkit-backdrop-filter:blur(30px) saturate(1.12);
+ filter:drop-shadow(-10px 0 22px rgba(35,39,43,.16));
+ -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+ -webkit-mask-size:100% 100%;mask-size:100% 100%;
+ transform:translateZ(0);transition:background-color .35s ease}
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-anim .tab-notch{
+ background:rgba(255,255,255,.97);
+ backdrop-filter:none;-webkit-backdrop-filter:none;filter:none;transition:none}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under{display:block;position:absolute;
+ inset:0;z-index:0;width:100%;height:100%;pointer-events:none;overflow:visible;
+ opacity:0;transition:opacity .7s ease}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under path{fill:rgba(255,255,255,.97)}
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-solid .tab-notch-under{
+ opacity:1;transition:opacity .06s ease}
+html.duo-rail[data-pack="porcelain"] .tab-notch-line{display:block;position:absolute;
+ inset:0;z-index:1;width:100%;height:100%;pointer-events:none;overflow:visible}
+html.duo-rail[data-pack="porcelain"] .tab-notch-line path{fill:none;
+ stroke:rgba(35,39,43,.17);stroke-width:1}
+html.duo-rail[data-pack="porcelain"] .tab-dot{display:block;position:absolute;z-index:1;
+ width:12px;height:12px;border-radius:50%;pointer-events:none;
+ left:0;top:var(--notch-y);transform:translateY(-50%);
+ background:var(--accent);box-shadow:0 3px 8px rgba(35,39,43,.28)}
+html.duo-rail[data-pack="porcelain"] .tab-btn{position:relative;z-index:1;
+ background:transparent;transition:color .35s ease}
+html.duo-rail[data-pack="porcelain"] .tab-btn.on{background:transparent;
+ box-shadow:none;color:var(--accent2)}
+html.duo-rail[data-pack="porcelain"] .tab-btn svg{transition:transform .5s var(--spring)}
+html.duo-rail[data-pack="porcelain"] .tab-btn.on svg{color:var(--accent2);animation:none;
+ transform:translateX(-2px) scale(1.07)}
+html.duo-rail[data-pack="porcelain"] .tab-plus,
+html.duo-rail[data-pack="porcelain"] .tab-settings{position:relative;z-index:2}
+/* --- 撞色 pop: white hard-shadow block slides down the rail under the
+       plus; label fades in only on the selected item, as on the bar --- */
+html.duo-rail[data-pack="pop"] .tab-bubble{display:block;position:absolute;z-index:0;
+ pointer-events:none;left:50%;top:var(--bubble-y);width:64px;height:64px;
+ border-radius:18px;transform:translate(-50%,-50%);background:#ffffff;
+ border:3px solid #141414;box-shadow:3px 3px 0 #141414}
+html.duo-rail[data-pack="pop"] .tab-btn{position:relative;z-index:1;
+ background:transparent;transition:color .55s ease .1s}
+html.duo-rail[data-pack="pop"] .tab-btn.on{background:transparent;border:none;
+ box-shadow:none;color:#141414}
+html.duo-rail[data-pack="pop"] .tab-btn .tab-lbl{opacity:0;transform:translateY(4px);
+ transition:opacity .45s ease .12s,transform .5s cubic-bezier(.3,1.38,.4,1)}
+html.duo-rail[data-pack="pop"] .tab-btn.on .tab-lbl{opacity:1;transform:none}
+html.duo-rail[data-pack="pop"] .tab-plus,
+html.duo-rail[data-pack="pop"] .tab-settings{position:relative;z-index:2}
+@media (prefers-reduced-motion:reduce){
+ html.duo-rail[data-pack="glass"] .tab-btn,
+ html.duo-rail[data-pack="editorial"] .tab-btn,
+ html.duo-rail[data-pack="editorial"] .tab-btn svg,
+ html.duo-rail[data-pack="porcelain"] .tab-btn,
+ html.duo-rail[data-pack="porcelain"] .tab-btn svg,
+ html.duo-rail[data-pack="porcelain"] .tab-notch,
+ html.duo-rail[data-pack="porcelain"] .tab-notch-under,
+ html.duo-rail[data-pack="pop"] .tab-btn,
+ html.duo-rail[data-pack="pop"] .tab-btn .tab-lbl{transition:none}
+}
 </style>
 </head>
 <body>
@@ -3541,22 +3642,24 @@ function renderTabbar(){
  placeNotch();
 }
 var bubbleRaf=null;
-function slideBubble(bar,fromX,toX){
- /* Pop only: the selection bubble slides across under the centre plus.
-    The plus itself stays completely still while switching. */
+function slideBubble(bar,fromX,toX,axis){
+ /* Pop only: the selection bubble slides under the centre plus — across
+    the bottom bar, or down the Duo rail. The plus stays completely
+    still while switching. */
  if(bubbleRaf)cancelAnimationFrame(bubbleRaf);
  bar.classList.add('no-slide');
+ var prop=axis==='y'?'--bubble-y':'--bubble-x';
  var start=performance.now(),dur=560;
  function frame(now){
   var t=Math.min(1,(now-start)/dur);
   var c1=1.15,u=t-1;
   var f=1+(c1+1)*u*u*u+c1*u*u; /* easeOutBack: slight overshoot */
   var bx=fromX+(toX-fromX)*f;
-  bar._bx=bx;
-  bar.style.setProperty('--bubble-x',bx.toFixed(2)+'px');
+  if(axis==='y')bar._by=bx;else bar._bx=bx;
+  bar.style.setProperty(prop,bx.toFixed(2)+'px');
   if(t<1&&document.body.contains(bar)){bubbleRaf=requestAnimationFrame(frame);return;}
-  bar._bx=toX;
-  bar.style.setProperty('--bubble-x',toX+'px');
+  if(axis==='y')bar._by=toX;else bar._bx=toX;
+  bar.style.setProperty(prop,toX+'px');
   bar.classList.remove('no-slide');
   bubbleRaf=null;
  }
@@ -3585,13 +3688,84 @@ function notchOutline(W,H,cx){
     ' A '+r+' '+r+' 0 0 1 '+(x0+r)+' '+y0+' Z';
  return d;
 }
+/* Rail version of the porcelain outline: same S-curve valley, pressed
+   into the rail's left edge and centred vertically on cy. */
+function notchOutlineRail(W,H,cy){
+ var x0=.5,x1=W-.5,y0=.5,y1=H-.5,dep=15;
+ var a=Math.min(36,cy-y0-2,y1-cy-2);
+ var d='M '+x0+' '+y0+' L '+x1+' '+y0+' L '+x1+' '+y1+' L '+x0+' '+y1+
+  ' L '+x0+' '+(cy+a).toFixed(1);
+ var steps=28,i,t,py,px,c;
+ for(i=1;i<=steps;i++){
+  t=i/steps;py=cy+a-2*a*t;
+  c=Math.cos(Math.PI*(t-.5));px=x0+dep*c*c;
+  d+=' L '+px.toFixed(2)+' '+py.toFixed(1);
+ }
+ return d+' Z';
+}
 function placeNotch(){
- if(document.documentElement.classList.contains('duo-rail'))return;
  if(data.pack!=='pop'&&data.pack!=='vivid'&&data.pack!=='porcelain')return;
  var bar=document.querySelector('#tabbar-root .tabbar');if(!bar)return;
  var on=bar.querySelector('.tab-btn.on');if(!on)return;
  var br=bar.getBoundingClientRect(),or=on.getBoundingClientRect();
+ var rail=document.documentElement.classList.contains('duo-rail');
+ if(rail&&data.pack==='vivid')return; /* 3D icon morph needs no placement */
  var x=(or.left+or.width/2-br.left)+'px';
+ var y=(or.top+or.height/2-br.top+bar.scrollTop)+'px';
+ if(data.pack==='porcelain'&&rail){
+  /* vertical notch: valley + dot glide down the rail's left edge,
+     mirroring the bottom bar (same frosted-fill safeguards) */
+  var W=br.width,H=br.height,toY=parseFloat(y);
+  var fill=bar.querySelector('.tab-notch'),line=bar.querySelector('.tab-notch-line');
+  var under=bar.querySelector('.tab-notch-under');
+  var draw=function(cy){
+   cy=Math.round(cy*2)/2; /* quantised: mask rasters repeat and stay cached */
+   bar._ny=cy;
+   bar.style.setProperty('--notch-y',cy+'px');
+   var d=notchOutlineRail(W,H,cy);
+   var mask='url("data:image/svg+xml,'+encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+
+    '" viewBox="0 0 '+W+' '+H+'"><path d="'+d+'" fill="#000"/></svg>')+'")';
+   fill.style.setProperty('-webkit-mask-image',mask);
+   fill.style.setProperty('mask-image',mask);
+   line.setAttribute('viewBox','0 0 '+W+' '+H);
+   line.querySelector('path').setAttribute('d',d);
+   if(under){under.setAttribute('viewBox','0 0 '+W+' '+H);
+    under.querySelector('path').setAttribute('d',d);}
+  };
+  var holdSolid=function(ms){
+   bar.classList.add('notch-solid');
+   bar._solidUntil=Date.now()+ms;
+   clearTimeout(bar._solidT);
+   bar._solidT=setTimeout(function(){
+    if(document.body.contains(bar)&&data.pack==='porcelain'&&!bar._nraf)
+     bar.classList.remove('notch-solid');
+   },ms);
+  };
+  if(bar._nraf){cancelAnimationFrame(bar._nraf);bar._nraf=null;}
+  var fresh=!bar.dataset.placed||bar._ph!==H||bar._ny==null;
+  if(fresh||REDUCED||Math.abs(toY-bar._ny)<1){
+   bar.dataset.placed='1';bar._ph=H;bar.classList.remove('notch-anim');draw(toY);
+   if(fresh)holdSolid(1600);
+   else if(bar.classList.contains('notch-solid')&&(bar._solidUntil||0)-Date.now()>2500)
+    holdSolid(500);
+  }else{
+   bar._glides=(bar._glides||0)+1;
+   bar.classList.add('notch-anim');
+   holdSolid(60000);
+   var fromY=bar._ny,start=performance.now(),dur=600;
+   var frame=function(now){
+    var t=Math.min(1,(now-start)/dur),u=t-1,c1=1.05;
+    var f=1+(c1+1)*u*u*u+c1*u*u; /* easeOutBack: slight overshoot */
+    draw(fromY+(toY-fromY)*f);
+    if(t<1&&document.body.contains(bar)){bar._nraf=requestAnimationFrame(frame);return;}
+    draw(toY);bar._nraf=null;bar.classList.remove('notch-anim');
+    holdSolid(bar._glides<=3?1000:500);
+   };
+   bar._nraf=requestAnimationFrame(frame);
+  }
+  return;
+ }
  if(data.pack==='porcelain'){
   /* Smooth S-curve valley pressed into the top edge, dot tangent to the
      top edge inside it; the frosted fill is masked by the outline path
@@ -3661,24 +3835,28 @@ function placeNotch(){
   }
   return;
  }
+ /* pop bubble: across the bottom bar, or down the Duo rail */
+ var axis=rail?'y':'x',pos=rail?y:x;
+ var dkey=rail?'bubbleY':'bubbleX',prop=rail?'--bubble-y':'--bubble-x';
  if(!bar.dataset.placed){
   bar.classList.add('no-slide');
-  bar.style.setProperty('--bubble-x',x);
+  bar.style.setProperty(prop,pos);
   void bar.offsetWidth;
   bar.classList.remove('no-slide');
   bar.dataset.placed='1';
-  bar.dataset.bubbleX=x;
+  bar.dataset[dkey]=pos;
   return;
  }
- var prev=bar.dataset.bubbleX;
- bar.dataset.bubbleX=x;
- var toX=parseFloat(x);
+ var prev=bar.dataset[dkey];
+ bar.dataset[dkey]=pos;
+ var toP=parseFloat(pos);
  /* vivid has no visible bubble and its plus stays still: place directly */
- if(data.pack==='pop'&&prev&&Math.abs(toX-parseFloat(prev))>60&&!REDUCED){
-  slideBubble(bar,(bar._bx!=null?bar._bx:parseFloat(prev)),toX);
+ if(data.pack==='pop'&&prev&&Math.abs(toP-parseFloat(prev))>60&&!REDUCED){
+  var cur=rail?bar._by:bar._bx;
+  slideBubble(bar,(cur!=null?cur:parseFloat(prev)),toP,axis);
  }else{
-  bar._bx=toX;
-  bar.style.setProperty('--bubble-x',x);
+  if(rail)bar._by=toP;else bar._bx=toP;
+  bar.style.setProperty(prop,pos);
  }
 }
 function sortedYears(){return data.years.slice().sort(function(a,b){return b.year-a.year;});}
@@ -5676,7 +5854,9 @@ function detectRail(){
  if(root.classList.contains('duo-rail')!==rail){
   root.classList.toggle('duo-rail',rail);
   var bar=document.querySelector('#tabbar-root .tabbar');
-  if(bar){delete bar.dataset.placed;bar._pw=null;bar._nx=null;}
+  if(bar){delete bar.dataset.placed;bar._pw=null;bar._nx=null;
+   bar._ph=null;bar._ny=null;bar._bx=null;bar._by=null;
+   delete bar.dataset.bubbleX;delete bar.dataset.bubbleY;}
  }
  return rail;
 }
