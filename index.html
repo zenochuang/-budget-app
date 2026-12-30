@@ -2775,6 +2775,95 @@ html.duo-rail[data-pack="pop"] .tab-settings{position:relative;z-index:2}
  html.duo-rail[data-pack="pop"] .tab-btn,
  html.duo-rail[data-pack="pop"] .tab-btn .tab-lbl{transition:none}
 }
+
+/* ===== v32: Duo sheet centring / frameless buttons / inner-portrait
+   single column / settings selected state / odometer clipping =====
+   Sheet bug: the overlay already insets by the safe areas, and the sheet
+   then padded by the same insets again — on the outer display the right
+   inset is the whole rail, so content was squeezed left with a blank
+   strip inside the sheet. The sheet now pads only its own gutter and
+   takes the full width the overlay leaves it, centred. */
+.sheet{padding-left:var(--sp5);padding-right:var(--sp5)}
+.overlay.morph .sheet,html.duo-rail .overlay.morph .sheet{
+ width:100%;max-width:520px;
+ padding-left:var(--sp5);padding-right:var(--sp5)}
+select{min-width:0}
+/* buttons are drawn by the page itself (no native component frames):
+   kill the tap/focus square, and drop the tile frame around picker
+   icons so only the disc shows; selection is a ring + tint circle */
+button{outline:none;-webkit-appearance:none;appearance:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.icon-grid{grid-template-columns:repeat(auto-fill,minmax(54px,1fr));
+ overflow-x:hidden;max-height:min(268px,44dvh)}
+.icon-grid button,html[data-pack] .icon-grid button{
+ border:none;background:transparent;box-shadow:none;border-radius:50%;
+ min-width:0;padding:0}
+.icon-grid button.on,html[data-pack] .icon-grid button.on{
+ background:var(--accent-dim);box-shadow:inset 0 0 0 2px var(--accent)}
+html[data-pack="pop"] .icon-grid button.on{
+ background:rgba(255,0,52,.10);box-shadow:inset 0 0 0 2.5px #141414}
+.chan-pills button{border-color:transparent}
+html[data-pack] .logo .mark{background:transparent;border:none;box-shadow:none}
+.logo .mark img{border-radius:10px;display:block}
+/* rail form: the sticky header ends where the rail begins instead of
+   running underneath it (the border / blur seam at the top), and its
+   inner row stops double-insetting for the rail */
+html.duo-rail header.top{margin-right:var(--rail-w)}
+html.duo-rail .top-inner{margin-right:0;max-width:min(960px,100%)}
+/* inner display landscape: calendar height follows the short viewport
+   instead of the fixed desktop height */
+@media (min-width:600px){
+ html.duo-rail .cal-scroll{height:clamp(320px,calc(100dvh - 210px),560px)}
+}
+/* inner display portrait: same single column as the outer display —
+   hero card first, calendar in the middle at its natural height,
+   extra below; capped near outer-display width so nothing stretches */
+@media (orientation:portrait) and (min-width:600px) and (max-width:899px){
+ .home-grid{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"hero" "cal" "extra";
+  max-width:600px;margin-left:auto;margin-right:auto}
+ .home-grid.no-extra{grid-template-areas:"hero" "cal"}
+ .cal-scroll{height:clamp(372px,42dvh,432px)}
+ .hero .big{font-size:clamp(38px,8vw,50px)}
+}
+/* odometer digits were clipped by their columns (glyph wider than the
+   .60em slot, negative letter-spacing inherited from the hero number):
+   wider slots, no letter-spacing, taller row matched in buildOdo */
+.odo{letter-spacing:0}
+.odo .d{width:.64em;height:1.18em}
+.odo .d i{height:1.18em;line-height:1.18em}
+.hero .big{line-height:1.18}
+/* settings selected state, same language as the menu: header button
+   (inner portrait) and rail foot item (outer / inner landscape) light
+   up per pack; bottom-bar valley / bubble park off-bar (placeNotch) */
+.icon-btn.on{background:var(--accent-dim);color:var(--accent2);
+ border-color:color-mix(in srgb,var(--accent) 45%,transparent);
+ box-shadow:0 0 0 3px var(--accent-dim)}
+.tabbar.no-sel .tab-dot,.tabbar.no-sel .tab-bubble{opacity:0}
+html.duo-rail .tab-settings{transition:height .62s var(--spring),
+ background .38s,color .3s,box-shadow .45s ease}
+html.duo-rail .tab-settings.on{background:var(--tab-on-bg);color:var(--tab-on-fg)}
+html.duo-rail .tab-settings.on .tab-lbl{opacity:1;font-weight:850}
+html.duo-rail[data-pack="glass"] .tab-settings{height:60px;border-radius:999px}
+html.duo-rail[data-pack="glass"] .tab-settings.on{height:88px;
+ box-shadow:0 0 26px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.22),
+ inset 0 -1px 0 rgba(0,0,0,.35)}
+html.duo-rail[data-pack="editorial"] .tab-settings{height:58px;border-radius:6px}
+html.duo-rail[data-pack="editorial"] .tab-settings.on{height:92px}
+html.duo-rail[data-pack="porcelain"] .tab-settings.on{
+ background:transparent;box-shadow:none;color:var(--accent2)}
+html.duo-rail[data-pack="vivid"] .tab-settings.on{
+ background:rgba(242,96,140,.12);border-radius:20px;box-shadow:none}
+html.duo-rail[data-pack="pop"] .tab-settings{position:relative;z-index:2}
+html.duo-rail[data-pack="pop"] .tab-settings .tab-lbl{opacity:0;transform:translateY(4px);
+ transition:opacity .45s ease .12s,transform .5s cubic-bezier(.3,1.38,.4,1)}
+html.duo-rail[data-pack="pop"] .tab-settings.on{
+ background:transparent;box-shadow:none;color:#141414}
+html.duo-rail[data-pack="pop"] .tab-settings.on .tab-lbl{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+ html.duo-rail .tab-settings,
+ html.duo-rail[data-pack="pop"] .tab-settings .tab-lbl{transition:none}
+}
 </style>
 </head>
 <body>
@@ -3501,12 +3590,14 @@ function renderTop(){
   extra='<button class="icon-btn" id="btn-add-chan" style="margin-left:auto" aria-label="新增渠道">'+icon('plus',22)+'</button>';}
  else if(v.type==='fixed'||v.type==='subs'){title='固定支出';
   extra='<button class="icon-btn" id="btn-add-fx" style="margin-left:auto" aria-label="新增固定支出">'+icon('plus',22)+'</button>';}
- else if(v.type==='theme')title='主題包與設定';
+ else if(v.type==='theme'){title='主題包與設定';
+  extra='<button class="icon-btn on" id="btn-theme" style="margin-left:auto" aria-label="主題包與設定（目前頁面）" aria-current="page">'+icon('paletteUI',22)+'</button>';}
  tb.innerHTML='<div class="back-row top-back"><button class="back-btn" id="btn-back">'+icon('back',20)+'返回</button>'+
  '<span class="page-title">'+esc(title)+'</span>'+extra+'</div>';
 }
 function activeTab(){
  var v=ui.view;
+ if(v.type==='theme')return 'theme';
  if(v.type==='manageChan')return 'channel';
  if(v.type==='detail'||v.type==='tx'||v.type==='fixed'||v.type==='subs')return 'budget';
  return ui.tab;
@@ -3627,6 +3718,7 @@ function renderTabbar(){
  }
  document.getElementById('tab-budget').classList.toggle('on',act==='budget');
  document.getElementById('tab-channel').classList.toggle('on',act==='channel');
+ document.getElementById('tab-settings').classList.toggle('on',act==='theme');
  var plus=document.getElementById('tab-plus');
  if(plus.dataset.mode!==plusMode){
   var first=!plus.dataset.mode;
@@ -3670,6 +3762,15 @@ function slideBubble(bar,fromX,toX,axis){
    the top edge and at its floor, so both joins are smooth S-curves. */
 function notchOutline(W,H,cx){
  var x0=.5,x1=W-.5,y0=.5,y1=H-.5,r=27.5,dep=17;
+ if(cx<x0+r+38||cx>x1-r-38)
+  return 'M '+(x0+r)+' '+y0+' L '+(x1-r)+' '+y0+
+   ' A '+r+' '+r+' 0 0 1 '+x1+' '+(y0+r)+
+   ' L '+x1+' '+(y1-r)+
+   ' A '+r+' '+r+' 0 0 1 '+(x1-r)+' '+y1+
+   ' L '+(x0+r)+' '+y1+
+   ' A '+r+' '+r+' 0 0 1 '+x0+' '+(y1-r)+
+   ' L '+x0+' '+(y0+r)+
+   ' A '+r+' '+r+' 0 0 1 '+(x0+r)+' '+y0+' Z';
  var a=Math.min(36,cx-(x0+r)-2,(x1-r)-cx-2);
  var d='M '+(x0+r)+' '+y0+' L '+(cx-a).toFixed(1)+' '+y0;
  var steps=28,i,t,px,py,c;
@@ -3692,6 +3793,8 @@ function notchOutline(W,H,cx){
    into the rail's left edge and centred vertically on cy. */
 function notchOutlineRail(W,H,cy){
  var x0=.5,x1=W-.5,y0=.5,y1=H-.5,dep=15;
+ if(cy<y0+38||cy>y1-38)
+  return 'M '+x0+' '+y0+' L '+x1+' '+y0+' L '+x1+' '+y1+' L '+x0+' '+y1+' Z';
  var a=Math.min(36,cy-y0-2,y1-cy-2);
  var d='M '+x0+' '+y0+' L '+x1+' '+y0+' L '+x1+' '+y1+' L '+x0+' '+y1+
   ' L '+x0+' '+(cy+a).toFixed(1);
@@ -3706,9 +3809,12 @@ function notchOutlineRail(W,H,cy){
 function placeNotch(){
  if(data.pack!=='pop'&&data.pack!=='vivid'&&data.pack!=='porcelain')return;
  var bar=document.querySelector('#tabbar-root .tabbar');if(!bar)return;
- var on=bar.querySelector('.tab-btn.on');if(!on)return;
- var br=bar.getBoundingClientRect(),or=on.getBoundingClientRect();
  var rail=document.documentElement.classList.contains('duo-rail');
+ var on=bar.querySelector(rail?'.tab-btn.on,.tab-settings.on':'.tab-btn.on');
+ var br=bar.getBoundingClientRect();
+ var or=on?on.getBoundingClientRect()
+  :{left:br.left-180,width:0,top:br.top-180,height:0};
+ bar.classList.toggle('no-sel',!on);
  if(rail&&data.pack==='vivid')return; /* 3D icon morph needs no placement */
  var x=(or.left+or.width/2-br.left)+'px';
  var y=(or.top+or.height/2-br.top+bar.scrollTop)+'px';
@@ -4237,7 +4343,8 @@ var AI_VOICE_PROMPT='你是記帳助理。把我說的一句話拆成一筆支�
 '3. category 從這些支項選一個最接近的：餐費、交通、購物、娛樂、醫療、學習、寵物、閒錢。都不像就填閒錢。（可改成你自己的支項名稱）\n'+
 '4. channel 從這些渠道選一個：現金、信用卡。沒提到付款方式就填現金。（可改成你自己的渠道名稱）\n'+
 '5. date：沒說日期就填今天；說昨天、前天、上週幾，就依今天日期換算成 YYYY-MM-DD。\n'+
-'6. 只輸出那一行參數，其他什麼都不要。\n'+
+'6. 只輸出那一行參數，其他什麼都不要：不要解釋、不要引號、不要換行、不要用程式碼框包起來。\n'+
+'範例輸出：ai=1&item=咖啡&amount=120&category=餐費&channel=現金&date=2026-01-15\n'+
 '今天是：（在捷徑裡把這裡換成「目前日期」變數）\n'+
 '我說的話：（在捷徑裡把這裡換成「聽寫文字」結果變數）';
 function notifPerm(){return ('Notification' in window)?Notification.permission:'unsupported';}
@@ -4304,11 +4411,11 @@ function themeHTML(){
  '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「AI 記一筆」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
- '<li>加入動作「<b>文字</b>」，內容先貼這個 App 的分享連結，再接「<b>?</b>」，最後接「使用模型」的結果變數。</li>'+
+ '<li>加入動作「<b>文字</b>」，內容先貼這個 App 的分享連結，<b>緊接著</b>「<b>?</b>」（網址和 ? 之間不要有空格），最後接「使用模型」的結果變數。</li>'+
  '<li>加入動作「<b>開啟 URL</b>」，對象選上一步的文字。</li>'+
  '<li>之後喊「嘿 Siri，AI 記一筆」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」，App 會跳出填好的表單，確認後儲存。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
- '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button></div>'+
+ '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試填入（咖啡 120）</button></div>'+
  '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用同一種開法。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的。先決定平常要用哪種（建議把分享連結加到主畫面，之後都點圖示開），捷徑的網址也要用同一個，帳才不會記到另一邊。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。</p></div></section>'+
  '<section class="section"><h2>關於</h2><p class="desc">你不理錢錢不理你 · 資料格式版本 <span class="num">v'+data.schemaVersion+'</span>，之後升級雲端同步或上架時，備份檔可直接搬移。</p></section>';
 }
@@ -4331,10 +4438,10 @@ function buildOdo(el){
  var cols=el.querySelectorAll('[data-digit]');
  cols.forEach(function(col,i){
    var target=+col.getAttribute('data-digit');
-   if(REDUCED){col.style.transform='translateY(-'+(target*1.12)+'em)';return;}
+   if(REDUCED){col.style.transform='translateY(-'+(target*1.18)+'em)';return;}
    col.style.transitionDelay=(i*45)+'ms';
    requestAnimationFrame(function(){requestAnimationFrame(function(){
-     col.style.transform='translateY(-'+(target*1.12)+'em)';
+     col.style.transform='translateY(-'+(target*1.18)+'em)';
    });});
  });
 }
@@ -4711,6 +4818,15 @@ function bind(){
    toast('提醒時間改為 '+data.reminder.time);
    checkReminder();
   }
+ };
+ var testVoice=document.getElementById('btn-test-voice');
+ if(testVoice)testVoice.onclick=function(){
+  var cur=ensureCurrentMonth();
+  var cat=guessVoiceCategory('咖啡',cur.mo.categories)||
+   cur.mo.categories.find(function(c){return c.isFree;});
+  openTxSheet(cur.year,cur.month,cat.id,null,{content:'咖啡',amount:120,
+   channelId:'cash',date:todayStr(),ai:true,
+   aiNote:'這是測試填入：語音捷徑成功時，跳出的就是這種填好的表單，確認後按儲存才會記帳。'});
  };
  var copyAi=document.getElementById('btn-copy-ai-prompt');
  if(copyAi)copyAi.onclick=function(){
@@ -5693,6 +5809,7 @@ function fuzzyCategory(name,categories){
 function parseDateParam(s){
  if(!s)return null;
  s=String(s).trim();
+ var dm=s.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/);if(dm)s=dm[0];
  var now=new Date();
  if(s==='今天'||s==='今日')return todayStr();
  if(s==='昨天'||s==='昨日')return addDaysDS(todayStr(),-1);
@@ -5710,10 +5827,38 @@ function ensureCurrentMonth(){
  if(!getYear(y)){data.years.push(makeYear(y));}
  return{year:y,month:m,mo:getMonth(y,m)};
 }
+/* Shortcut / AI-model output is messy in practice: code fences, quotes,
+   newlines, full-width separators, Chinese field names, params after a
+   '#', or the spoken sentence pasted bare after '?'. Extract the known
+   fields from anywhere in the query instead of demanding a clean
+   query string, so the form still gets filled. */
+function parseShortcutParams(){
+ var raw=((location.search||'').replace(/^\?/,'')+'&'+
+  (location.hash||'').replace(/^#/,''));
+ try{raw=decodeURIComponent(raw.replace(/\+/g,' '));}catch(e){}
+ raw=raw.replace(/```[a-z]*/gi,' ').replace(/["'\u201c\u201d\u2018\u2019]/g,'')
+  .replace(/[\uff06\uff1b;]/g,'&');
+ var keymap={'\u54c1\u9805':'item','\u9805\u76ee':'item','\u5167\u5bb9':'item',
+  '\u91d1\u984d':'amount','\u652f\u9805':'category','\u5206\u985e':'category',
+  '\u6e20\u9053':'channel','\u652f\u4ed8\u65b9\u5f0f':'channel',
+  '\u4ed8\u6b3e\u65b9\u5f0f':'channel','\u65e5\u671f':'date'};
+ var out={},m;
+ var re=/(ai|voice|item|amount|category|channel|date|\u54c1\u9805|\u9805\u76ee|\u5167\u5bb9|\u91d1\u984d|\u652f\u9805|\u5206\u985e|\u6e20\u9053|\u652f\u4ed8\u65b9\u5f0f|\u4ed8\u6b3e\u65b9\u5f0f|\u65e5\u671f)\s*[:=\uff1a]\s*([^&\n\r]*)/gi;
+ while((m=re.exec(raw))!==null){
+  var k=keymap[m[1]]||m[1].toLowerCase();
+  var v=m[2].trim().replace(/[\u3002.]+$/,'');
+  if(v&&out[k]==null)out[k]=v;
+ }
+ if(!Object.keys(out).length){
+  var txt=raw.replace(/&/g,' ').trim();
+  if(txt&&txt.length<=80&&txt.indexOf('=')<0)out.voice=txt;
+ }
+ return out;
+}
 function handleVoiceParams(){
- var q=new URLSearchParams(location.search);
- var voice=q.get('voice'),item=q.get('item'),amount=q.get('amount');
- var isAI=q.get('ai')==='1'||q.get('ai')==='true';
+ var q=parseShortcutParams();
+ var voice=q.voice,item=q.item,amount=q.amount;
+ var isAI=q.ai==='1'||q.ai==='true'||!!(q.category||q.channel||q.date);
  if(!voice&&!item&&!amount&&!isAI)return false;
  var parsed={item:'',amount:null};
  if(voice)parsed=parseVoice(voice);
@@ -5722,7 +5867,7 @@ function handleVoiceParams(){
   parsed.amount=parseFloat(String(amount).replace(/,/g,''));
   if(isNaN(parsed.amount)){var cn=parseChineseAmount(String(amount));parsed.amount=cn?cn.amount:null;}
  }
- var chanName=q.get('channel'),catName=q.get('category'),dateParam=q.get('date');
+ var chanName=q.channel,catName=q.category,dateParam=q.date;
  /* clear params first so a refresh / reopen never records twice */
  try{history.replaceState(null,'',location.pathname);}catch(e){}
  if(isAI){
@@ -5738,7 +5883,9 @@ function handleVoiceParams(){
   var aiCh=chanName?fuzzyChannel(chanName):null;
   var chanMatched=!!aiCh;
   if(!aiCh)aiCh=channelById('cash');
-  var notes=['AI 已幫你填好，請確認沒錯再按儲存。'];
+  var notes=[(parsed.item||parsed.amount!=null)
+   ?'AI 已幫你填好，請確認沒錯再按儲存。'
+   :'捷徑有開啟 App，但沒收到品項和金額，請手動補上；也檢查捷徑裡「文字」那格，網址和 ? 之間不要有空格，? 後面要接「使用模型」的結果。'];
   if(catName&&!catMatched)notes.push('支項「'+catName+'」配不到現有支項，先放在「'+aiCat.name+'」，可自行改選。');
   else if(catName&&aiCat.name!==catName)notes.push('支項「'+catName+'」已對應到「'+aiCat.name+'」。');
   if(chanName&&!chanMatched)notes.push('渠道「'+chanName+'」配不到現有渠道，先用「'+aiCh.name+'」，可自行改選。');
