@@ -2428,6 +2428,252 @@ html[data-pack="editorial"] #remind-banner{background:#0a0a0a;backdrop-filter:no
 @media (prefers-reduced-motion:reduce){
  #remind-banner.show{animation:none}
  html[data-pack="porcelain"] .tab-notch-under{transition:none}}
+
+/* ===== v27: iPhone Duo side rail + Dynamic Island / safe-area audit =====
+   HIG "Designing for iPhone Duo": on the wider, shorter outer display the
+   system moves toolbar / tab bar / Dynamic Island / status items into a
+   vertical rail on the side (~84pt, Expo guide); the outer camera sits in
+   the corner and extends into the island area, controls align vertically
+   with it; inner display landscape keeps controls on the side, inner
+   portrait returns to a horizontal bar. Reserved regions (outer camera,
+   inner camera, fold) are avoided with safe-area insets and the layout is
+   asymmetric: main UI insets away from the rail.
+   All insets are read from env() into variables (never hard-coded device
+   values: island phones ~59-62pt top, notch 47, SE 20, home indicator 34,
+   landscape sides ~44-59 — env reports the real ones). A simulator can
+   override --safe-t/r/b/l or force the rail with ?duo=1. */
+:root{
+ --safe-t:env(safe-area-inset-top,0px);
+ --safe-r:env(safe-area-inset-right,0px);
+ --safe-l:env(safe-area-inset-left,0px);
+ --safe-b:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+ --bar-safe:var(--safe-b);
+ --kb:0px;
+}
+html{scroll-padding-top:calc(var(--safe-t) + 118px);
+ scroll-padding-bottom:calc(var(--safe-b) + 104px)}
+/* --- general iPhone: text & controls inside the safe area, backgrounds
+       may run full-bleed. 16pt side margins + the real insets. --- */
+.top-inner{padding:calc(10px + var(--safe-t)) calc(var(--sp4) + var(--safe-r)) 10px calc(var(--sp4) + var(--safe-l))}
+.wrap{padding-left:calc(var(--sp4) + var(--safe-l));
+ padding-right:calc(var(--sp4) + var(--safe-r));
+ padding-bottom:calc(104px + var(--safe-b))}
+@media (min-width:600px){
+ .top-inner{padding:calc(12px + var(--safe-t)) calc(var(--sp6) + var(--safe-r)) 14px calc(var(--sp6) + var(--safe-l))}
+ .wrap{padding-left:calc(var(--sp6) + var(--safe-l));
+  padding-right:calc(var(--sp6) + var(--safe-r))}
+}
+/* floating menu sits clear of the home-indicator gesture area */
+#tabbar-root{left:calc(50% + (var(--safe-l) - var(--safe-r))/2);
+ width:min(520px,calc(100vw - var(--safe-l) - var(--safe-r) - 24px));
+ bottom:calc(6px + var(--safe-b))}
+html[data-pack="porcelain"] #tabbar-root{
+ width:min(520px,calc(100vw - var(--safe-l) - var(--safe-r) - 24px))}
+.tabbar{gap:8px}
+/* full-width white bars (pop / vivid): bar background reaches the screen
+   edge, controls end above the home indicator, sides clear the island
+   when landscape */
+html[data-pack="pop"] #tabbar-root,html[data-pack="vivid"] #tabbar-root{
+ left:0;width:100%;bottom:0}
+html[data-pack="pop"] .tabbar,html[data-pack="vivid"] .tabbar{
+ height:calc(60px + var(--safe-b));
+ padding:0 calc(26px + var(--safe-r)) var(--safe-b) calc(26px + var(--safe-l))}
+html[data-pack="pop"] .actionbar,html[data-pack="vivid"] .actionbar{
+ height:calc(66px + var(--safe-b));
+ padding:9px calc(16px + var(--safe-r)) calc(9px + var(--safe-b)) calc(16px + var(--safe-l))}
+/* sheets / modals: clear of island, side insets, home indicator, keyboard */
+.overlay{padding-left:var(--safe-l);padding-right:var(--safe-r);
+ padding-bottom:var(--kb)}
+.modal-wrap{padding:calc(20px + var(--safe-t)) calc(20px + var(--safe-r)) calc(20px + var(--safe-b) + var(--kb)) calc(20px + var(--safe-l))}
+.sheet{max-height:calc(100dvh - var(--safe-t) - 20px);
+ padding-left:calc(var(--sp5) + var(--safe-l));
+ padding-right:calc(var(--sp5) + var(--safe-r));
+ padding-bottom:calc(22px + var(--safe-b));
+ scroll-padding-bottom:calc(96px + var(--safe-b))}
+.overlay.morph{padding:calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(6px + var(--safe-b) + var(--kb)) calc(12px + var(--safe-l))}
+.overlay.morph .sheet{width:min(520px,calc(100vw - var(--safe-l) - var(--safe-r) - 24px));
+ max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - var(--kb) - 84px);
+ padding-left:calc(var(--sp5) + var(--safe-l));
+ padding-right:calc(var(--sp5) + var(--safe-r))}
+.toast{left:calc(50% + (var(--safe-l) - var(--safe-r))/2);
+ bottom:calc(92px + var(--safe-b));
+ max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 32px)}
+#remind-banner{top:calc(78px + var(--safe-t));
+ left:calc(50% + (var(--safe-l) - var(--safe-r))/2);
+ width:min(520px,calc(100vw - var(--safe-l) - var(--safe-r) - 24px))}
+/* 44x44 minimum tap targets (visual size may stay smaller) */
+#remind-banner .rb-x{width:44px;height:44px;min-height:44px}
+.chart-fold-btn{width:48px;height:44px;min-height:44px}
+.chart-fold-row{margin:-8px -8px -6px 0}
+.switch{height:44px;min-height:44px;background:transparent;border:none}
+.switch::before{content:"";position:absolute;left:0;right:0;top:6px;height:32px;
+ border-radius:inherit;background:var(--card3);border:1px solid var(--border-soft);
+ transition:background .3s,border-color .3s}
+.switch.on{background:transparent}
+.switch.on::before{background:var(--accent);border-color:transparent}
+.switch i{top:10px;left:4px}
+html[data-pack="vivid"] .switch{background:transparent}
+html[data-pack="vivid"] .switch::before{background:#ffffff;border-color:rgba(28,26,23,.16)}
+html[data-pack="vivid"] .switch.on{background:transparent}
+html[data-pack="vivid"] .switch.on::before{background:#141414}
+html[data-pack="pop"] .switch{background:transparent;border:none}
+html[data-pack="pop"] .switch::before{background:#ffffff;border:2px solid #141414}
+html[data-pack="pop"] .switch.on{background:transparent}
+html[data-pack="pop"] .switch.on::before{background:var(--accent)}
+html[data-pack="pop"] .switch i{top:10px;left:4px}
+html[data-pack="editorial"] .switch{background:transparent}
+html[data-pack="editorial"] .switch::before{background:#1a1a1a;border-color:rgba(255,255,255,.35)}
+html[data-pack="editorial"] .switch.on{background:transparent}
+html[data-pack="editorial"] .switch.on::before{background:#ffffff}
+/* settings entry that lives in the rail (hidden in bottom-bar form) */
+.tab-settings{display:none}
+
+/* --- Duo rail form (JS adds .duo-rail when the right safe-area inset is
+       rail-sized, the aspect matches the outer display, or the inner
+       display is landscape) --- */
+html.duo-rail{--rail-w:max(84px,var(--safe-r));
+ --rail-cam:calc(var(--safe-t) + 112px);
+ scroll-padding-bottom:calc(var(--safe-b) + 32px)}
+/* left UI insets away from the rail; header background still spans full
+   width, its controls do not enter the rail / camera corner */
+html.duo-rail .top-inner,html.duo-rail .wrap{
+ margin-left:auto;margin-right:var(--rail-w);
+ max-width:min(960px,calc(100vw - var(--rail-w)))}
+html.duo-rail .top-inner{padding-right:var(--sp4)}
+html.duo-rail .wrap{padding-right:var(--sp4);
+ padding-bottom:calc(32px + var(--safe-b))}
+@media (min-width:600px){
+ html.duo-rail .top-inner{padding-right:var(--sp6)}
+ html.duo-rail .wrap{padding-right:var(--sp6)}
+}
+/* the top-right settings button moves into the rail */
+html.duo-rail #btn-theme{display:none}
+/* menu becomes the right vertical rail; first control starts below the
+   camera / Dynamic Island reserved corner */
+html.duo-rail #tabbar-root,
+html.duo-rail[data-pack="pop"] #tabbar-root,
+html.duo-rail[data-pack="vivid"] #tabbar-root,
+html.duo-rail[data-pack="porcelain"] #tabbar-root{
+ left:auto;right:0;top:0;bottom:0;width:var(--rail-w);transform:none}
+html.duo-rail body.morph-open #tabbar-root,
+html.duo-rail[data-pack="pop"] body.morph-open #tabbar-root,
+html.duo-rail[data-pack="vivid"] body.morph-open #tabbar-root{transform:none}
+html.duo-rail .tabbar,html.duo-rail .actionbar,
+html.duo-rail[data-pack="pop"] .tabbar,html.duo-rail[data-pack="vivid"] .tabbar,
+html.duo-rail[data-pack="porcelain"] .tabbar,
+html.duo-rail[data-pack="pop"] .actionbar,html.duo-rail[data-pack="vivid"] .actionbar{
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+ height:100dvh;max-height:100dvh;border-radius:0;gap:10px;
+ padding:var(--rail-cam) 8px calc(14px + var(--safe-b));
+ overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+html.duo-rail .tabbar::-webkit-scrollbar,
+html.duo-rail .actionbar::-webkit-scrollbar{display:none}
+html.duo-rail[data-pack] .tabbar,html.duo-rail[data-pack] .actionbar{
+ border:none;border-left:1px solid var(--tab-border)}
+html.duo-rail[data-pack="porcelain"] .tabbar,
+html.duo-rail[data-pack="porcelain"] .actionbar{
+ background:rgba(255,255,255,.84);
+ backdrop-filter:blur(30px) saturate(1.12);
+ -webkit-backdrop-filter:blur(30px) saturate(1.12);
+ border-left:1px solid rgba(35,39,43,.12)}
+html.duo-rail[data-pack="pop"] .tabbar,
+html.duo-rail[data-pack="vivid"] .tabbar,
+html.duo-rail[data-pack="pop"] .actionbar,
+html.duo-rail[data-pack="vivid"] .actionbar{background:#ffffff}
+html.duo-rail[data-pack="pop"] .tabbar,
+html.duo-rail[data-pack="pop"] .actionbar{border-left:3px solid #141414}
+html.duo-rail[data-pack="vivid"] .tabbar,
+html.duo-rail[data-pack="vivid"] .actionbar{border-left:1px solid rgba(28,26,23,.08)}
+/* horizontal-only decorations (notch valley, sliding bubble) retire;
+   each pack keeps its colours / shapes in rail form */
+html.duo-rail .tab-notch,html.duo-rail .tab-dot,
+html.duo-rail .tab-notch-line,html.duo-rail .tab-notch-under,
+html.duo-rail .tab-bubble{display:none}
+html.duo-rail .tab-btn,html.duo-rail .tab-btn.on,
+html.duo-rail[data-pack="pop"] .tab-btn,html.duo-rail[data-pack="pop"] .tab-btn.on,
+html.duo-rail[data-pack="vivid"] .tab-btn,html.duo-rail[data-pack="vivid"] .tab-btn.on,
+html.duo-rail[data-pack="porcelain"] .tab-btn,html.duo-rail[data-pack="porcelain"] .tab-btn.on{
+ flex:none;width:64px;height:64px;justify-self:auto;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;padding:0;transform:none;animation:none}
+html.duo-rail .tab-btn .tab-lbl,
+html.duo-rail[data-pack="pop"] .tab-btn .tab-lbl,
+html.duo-rail[data-pack="vivid"] .tab-btn .tab-lbl,
+html.duo-rail[data-pack="porcelain"] .tab-btn .tab-lbl{
+ display:block;max-width:none;margin:0;opacity:.78;transform:none;
+ font-size:11px;font-weight:700;line-height:1.15;letter-spacing:.08em}
+html.duo-rail .tab-btn.on .tab-lbl{opacity:1;font-weight:850}
+html.duo-rail[data-pack="pop"] .tab-btn{color:#9a9a9a}
+html.duo-rail[data-pack="pop"] .tab-btn.on{
+ background:#ffffff;border:3px solid #141414;border-radius:18px;
+ box-shadow:3px 3px 0 #141414;color:#141414}
+html.duo-rail[data-pack="vivid"] .tab-btn.on{
+ background:rgba(242,96,140,.12);border-radius:20px;box-shadow:none}
+html.duo-rail[data-pack="vivid"] .tab-btn .tab-ic-wrap .ic-3d{
+ transform:translateY(4px) scale(.8)}
+html.duo-rail[data-pack="vivid"] .tab-btn.on .tab-ic-wrap .ic-3d{
+ transform:translateX(-8px) scale(1)}
+html.duo-rail[data-pack="porcelain"] .tab-btn.on{
+ background:var(--accent-dim);border-radius:20px;color:var(--accent2)}
+html.duo-rail .tab-plus,
+html.duo-rail[data-pack="pop"] .tab-plus,
+html.duo-rail[data-pack="vivid"] .tab-plus,
+html.duo-rail[data-pack="porcelain"] .tab-plus{
+ flex:none;width:58px;height:58px;justify-self:auto;transform:none}
+html.duo-rail .tab-plus:active,
+html.duo-rail[data-pack="pop"] .tab-plus:active,
+html.duo-rail[data-pack="vivid"] .tab-plus:active{transform:scale(.92)}
+html.duo-rail body.morph-open .tab-plus,
+html.duo-rail[data-pack="pop"] body.morph-open .tab-plus,
+html.duo-rail[data-pack="vivid"] body.morph-open .tab-plus,
+html.duo-rail[data-pack="porcelain"] body.morph-open .tab-plus{
+ transform:scale(.45) rotate(45deg)}
+/* settings at the foot of the rail, clear of the camera corner */
+html.duo-rail .tab-settings{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;flex:none;width:64px;height:64px;margin-top:auto;
+ border-radius:var(--r-tabbtn,20px);color:var(--tab-fg,#9aa3ab)}
+html.duo-rail .tab-settings .tab-lbl{
+ font-size:11px;font-weight:700;line-height:1.15;letter-spacing:.08em;opacity:.85}
+html.duo-rail[data-pack="pop"] .tab-settings{color:#777777;border-radius:18px}
+html.duo-rail[data-pack="vivid"] .tab-settings{color:#a79d92;border-radius:20px}
+html.duo-rail[data-pack="porcelain"] .tab-settings{color:#8a9299;border-radius:20px}
+html.duo-rail .tab-settings:active{background:var(--accent-dim)}
+/* detail / tx action bar also becomes a rail column */
+html.duo-rail .actionbar .btn{
+ flex:none;width:100%;min-height:68px;padding:10px 6px;
+ flex-direction:column;gap:5px;font-size:14.5px;line-height:1.3;
+ white-space:normal;text-align:center}
+html.duo-rail[data-pack="pop"] .actionbar .btn{box-shadow:3px 3px 0 #141414}
+/* overlays, toast, banner centre in the space left of the rail */
+html.duo-rail .overlay{padding-right:calc(var(--rail-w) + 12px)}
+html.duo-rail .overlay.morph{padding-right:calc(var(--rail-w) + 12px)}
+html.duo-rail .overlay.morph .sheet{
+ width:min(520px,calc(100vw - var(--rail-w) - var(--safe-l) - 24px))}
+html.duo-rail .modal{max-width:min(400px,calc(100vw - var(--rail-w) - 40px))}
+html.duo-rail .toast{left:calc(50% - var(--rail-w)/2);
+ bottom:calc(24px + var(--safe-b));
+ max-width:calc(100vw - var(--rail-w) - 32px)}
+html.duo-rail #remind-banner{left:calc(50% - var(--rail-w)/2);
+ width:min(520px,calc(100vw - var(--rail-w) - var(--safe-l) - 24px))}
+html.duo-rail .fab{right:calc(var(--rail-w) + 18px)}
+/* outer display is shorter: keep hero + calendar usable in the inset UI */
+@media (max-width:599px){
+ html.duo-rail .hero .big{font-size:clamp(32px,9.5vw,42px)}
+ html.duo-rail .cal-scroll{height:clamp(318px,calc(100dvh - 438px),408px)}
+}
+/* inner display: two columns once the inset width can hold them with
+   44pt calendar cells; below that a single column beats squeezed cells */
+@media (min-width:600px) and (max-width:859px){
+ html.duo-rail .home-grid{grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"hero" "cal" "extra"}
+ html.duo-rail .home-grid.no-extra{grid-template-areas:"hero" "cal"}
+ html.duo-rail .cal-scroll{height:clamp(340px,calc(100dvh - 468px),408px)}
+}
+@media (prefers-reduced-motion:reduce){
+ html.duo-rail .tab-btn,html.duo-rail .tab-plus,
+ html.duo-rail .tab-settings{transition:none}
+}
 </style>
 </head>
 <body>
@@ -2939,9 +3185,12 @@ function tabBgColor(){return getComputedStyle(document.documentElement).getPrope
 /* close X sits beside the panel (right side when there is room, otherwise above it) */
 function placeCloseX(ov,rect){
  var xb=ov.querySelector('.morph-x');if(!xb||!rect)return;
- var vw=window.innerWidth,x,y;
- if(vw-rect.right>=72){x=rect.right+14;y=Math.max(12,rect.bottom-52);}
- else{x=Math.max(10,Math.min(vw-62,rect.right-52));y=Math.max(10,rect.top-66);}
+ var vw=window.innerWidth,x,y,ins=safeInsets();
+ var rail=document.documentElement.classList.contains('duo-rail');
+ var railW=rail?document.getElementById('tabbar-root').offsetWidth:0;
+ var rightLim=vw-Math.max(ins.r,railW),topLim=ins.t+10;
+ if(rightLim-rect.right>=72){x=rect.right+14;y=Math.max(topLim,rect.bottom-52);}
+ else{x=Math.max(ins.l+10,Math.min(rightLim-62,rect.right-52));y=Math.max(topLim,rect.top-66);}
  xb.style.left=x+'px';xb.style.top=y+'px';
 }
 function makeCloseX(ov){
@@ -3255,7 +3504,8 @@ function renderTabbar(){
   '<div class="tabbar" data-pack="'+(data.pack||'glass')+'"><svg class="tab-notch-under" aria-hidden="true"><path></path></svg><span class="tab-notch" aria-hidden="true"></span><span class="tab-dot" aria-hidden="true"></span><svg class="tab-notch-line" aria-hidden="true"><path></path></svg><span class="tab-bubble" aria-hidden="true"></span>'+
   '<button class="tab-btn" id="tab-budget" aria-label="預算月份">'+tabIcon('calendar',25,true)+'<span class="tab-lbl">預算</span></button>'+
   '<button class="tab-plus" id="tab-plus" data-mode=""></button>'+
-  '<button class="tab-btn" id="tab-channel" aria-label="支付渠道">'+tabIcon('card',25,true)+'<span class="tab-lbl">渠道</span></button></div>';
+  '<button class="tab-btn" id="tab-channel" aria-label="支付渠道">'+tabIcon('card',25,true)+'<span class="tab-lbl">渠道</span></button>'+
+  '<button class="tab-settings" id="tab-settings" aria-label="主題包與設定">'+icon('paletteUI',24)+'<span class="tab-lbl">設定</span></button></div>';
   document.getElementById('tab-budget').onclick=function(){
    if(ui.tab==='budget'&&ui.view.type==='home')return;
    ui._slide=ui.tab==='channel'?'l':null;
@@ -3268,6 +3518,10 @@ function renderTabbar(){
   };
   document.getElementById('tab-plus').onclick=function(){
    if(this.dataset.mode==='chan')openChannelSheet(null);else quickAdd();
+  };
+  document.getElementById('tab-settings').onclick=function(){
+   if(ui.view.type==='theme')return;
+   ui.prevView=ui.view;ui.view={type:'theme'};render();window.scrollTo(0,0);
   };
  }
  document.getElementById('tab-budget').classList.toggle('on',act==='budget');
@@ -3332,6 +3586,7 @@ function notchOutline(W,H,cx){
  return d;
 }
 function placeNotch(){
+ if(document.documentElement.classList.contains('duo-rail'))return;
  if(data.pack!=='pop'&&data.pack!=='vivid'&&data.pack!=='porcelain')return;
  var bar=document.querySelector('#tabbar-root .tabbar');if(!bar)return;
  var on=bar.querySelector('.tab-btn.on');if(!on)return;
@@ -5393,13 +5648,67 @@ function checkReminder(){
   if(!document.hidden)checkReminder();
  });
 })();
+/* ============ iPhone Duo rail detection + keyboard inset ============
+   Rail form when: the right safe-area inset is rail-sized (the system
+   reserved the side rail), the aspect matches the wider/shorter outer
+   display, or the inner display is landscape (portrait inner returns to
+   the horizontal bar). Touch only for the aspect guesses so desktop
+   windows never flip; ?duo=1 forces it for simulation. */
+function safeInsets(){
+ var d=document.createElement('div');
+ d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;'+
+  'padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)';
+ document.body.appendChild(d);
+ var cs=getComputedStyle(d);
+ var ins={t:parseFloat(cs.paddingTop)||0,r:parseFloat(cs.paddingRight)||0,
+  b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0};
+ d.parentNode.removeChild(d);
+ return ins;
+}
+function detectRail(){
+ var w=window.innerWidth,h=window.innerHeight,ins=safeInsets();
+ var coarse=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
+ var forced=/[?&](duo|rail)=1/.test(window.location.search);
+ var outer=coarse&&w>=400&&w<600&&h<=820&&w/h>=0.50;
+ var innerLand=coarse&&w>h&&w>=560&&w<=1180&&h<=920;
+ var rail=forced||ins.r>=36||outer||innerLand;
+ var root=document.documentElement;
+ if(root.classList.contains('duo-rail')!==rail){
+  root.classList.toggle('duo-rail',rail);
+  var bar=document.querySelector('#tabbar-root .tabbar');
+  if(bar){delete bar.dataset.placed;bar._pw=null;bar._nx=null;}
+ }
+ return rail;
+}
+/* keyboard: lift sheets by the occluded height and keep the focused
+   field visible above it */
+function syncKeyboard(){
+ var vv=window.visualViewport,kb=0;
+ if(vv)kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+ if(kb<80)kb=0;
+ document.documentElement.style.setProperty('--kb',kb+'px');
+}
+if(window.visualViewport){
+ window.visualViewport.addEventListener('resize',syncKeyboard);
+ window.visualViewport.addEventListener('scroll',syncKeyboard);
+}
+document.addEventListener('focusin',function(e){
+ var el=e.target;
+ if(!el||!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))return;
+ setTimeout(function(){
+  syncKeyboard();
+  if(el.scrollIntoView)el.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'});
+ },320);
+});
 /* ============ init ============ */
+detectRail();
 var autoPosted=runFixed();
 render();
 if(!handleVoiceParams()&&autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
 checkReminder();
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeOverlay();});
-window.addEventListener('resize',placeNotch);
+window.addEventListener('resize',function(){detectRail();placeNotch();syncKeyboard();});
+window.addEventListener('orientationchange',function(){setTimeout(function(){detectRail();placeNotch();},60);});
 /* editorial only: one shooting star every ~12–20s, diagonal with a tail,
    kept faint; never under reduced motion or while the page is hidden */
 (function(){
