@@ -2942,6 +2942,43 @@ button:focus{outline:none}
  button:focus-visible,.card-hit:focus-visible,.accent-wheel:focus-visible{outline:none}}
 @media (prefers-reduced-motion:reduce){
  .cal-scroll.cal-in-r .cal-month,.cal-scroll.cal-in-l .cal-month{animation:none}}
+
+/* ===== v34: calendar drag paging + voice clipboard paste =====
+   Calendar: prev/next months sit clipped just outside the card and
+   only peek in while the finger drags the track sideways; at rest
+   the card still shows exactly one full month. touch-action:pan-y
+   keeps vertical page scrolling native while horizontal drags are
+   delivered to pointer events, and the track transform is the only
+   thing that moves during the drag (compositor-only, follows the
+   finger 1:1). Release snaps to the neighbouring month or springs
+   back. */
+.cal-scroll{overflow:hidden;touch-action:pan-y;
+ -webkit-user-select:none;user-select:none}
+.cal-track{position:relative;flex:1;display:flex;flex-direction:column;
+ min-height:0}
+.cal-month.cal-preview{position:absolute;top:0;bottom:0;width:100%}
+.cal-month.cal-preview-prev{right:100%}
+.cal-month.cal-preview-next{left:100%}
+.cal-month.cal-preview .cal-grid{
+ grid-template-rows:repeat(var(--cal-rows,6),minmax(0,1fr))}
+.cal-track.cal-anim{transition:transform .34s cubic-bezier(.22,.61,.36,1)}
+.cal-scroll.cal-dragging .cal-track{will-change:transform}
+.cal-scroll.cal-dragging .cal-day,
+.cal-scroll.cal-dragging .cal-nav-btn{pointer-events:none}
+.cal-scroll.cal-in-r .cal-month,.cal-scroll.cal-in-l .cal-month{animation:none}
+.cal-scroll.cal-in-r .cal-month.cal-current{animation:calInR .38s var(--ease) both}
+.cal-scroll.cal-in-l .cal-month.cal-current{animation:calInL .38s var(--ease) both}
+@media (hover:hover) and (pointer:fine){
+ .cal-scroll{cursor:grab}
+ .cal-scroll.cal-dragging{cursor:grabbing}}
+/* voice paste entry on home, shown only when iOS needs a tap before
+   the clipboard can be read */
+.voice-paste{width:100%;text-align:left;margin-bottom:14px}
+html[data-pack="vivid"] .entry-card.voice-paste{background:#fbd3e3}
+@media (prefers-reduced-motion:reduce){
+ .cal-track.cal-anim{transition:none}
+ .cal-scroll.cal-in-r .cal-month.cal-current,
+ .cal-scroll.cal-in-l .cal-month.cal-current{animation:none}}
 </style>
 </head>
 <body>
@@ -3250,6 +3287,10 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){if(
 save();
 var _now0=new Date();
 var ui={tab:'budget',prevTab:'budget',view:{type:'home'},prevView:null,homeScroll:0,selYear:_now0.getFullYear(),selMonth:_now0.getMonth()+1};
+/* voice clipboard state: hint = show the home paste button because
+   iOS would not let us read the clipboard without a tap */
+var voicePasteHint=/[?&]voicepaste=1/.test(window.location.search);
+var lastHandledClip='',clipCheckBusy=false,lastClipCheck=0;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fmt(n){n=+n||0;if(Math.abs(n)<0.005)n=0;var neg=n<0;var a=Math.abs(n);var s=a.toLocaleString('en-US',{minimumFractionDigits:(a%1?2:0),maximumFractionDigits:2});return (neg?'-$':'$')+s;}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -4132,16 +4173,10 @@ function txEntriesByDate(){
  });});});});
  return map;
 }
-function calendarHTML(){
- var byDate=txEntriesByDate();
- var now=new Date(),today=todayStr();
- var isChan=ui.tab==='channel';
- var hasPay=isChan&&data.channels.some(function(ch){return !!ch.payDay;});
- var calSubs=!isChan?data.fixed.filter(function(fx){return fx.enabled&&fx.cycle!=='weekly';}):[];
- var hasSub=calSubs.length>0;
- /* one month only, at its natural height: no scroll carousel, so no
-    prev/next month can peek in and no row can be clipped */
- var mm={year:ui.selYear,month:ui.selMonth};
+function calMonthHTML(mm,ctx,preview){
+ var byDate=ctx.byDate,today=ctx.today,now=ctx.now;
+ var isChan=ctx.isChan,hasPay=ctx.hasPay,calSubs=ctx.calSubs,hasSub=ctx.hasSub;
+ var tab=preview?' tabindex="-1"':'';
  var yObj=getYear(mm.year),budget=yObj?monthBudget(yObj,getMonth(mm.year,mm.month)):30000;
  var first=new Date(mm.year,mm.month-1,1),startDow=first.getDay();
  var days=new Date(mm.year,mm.month,0).getDate();
@@ -4170,41 +4205,135 @@ function calendarHTML(){
   var subList=subMap[day]||[],subMark='';
   if(subList.length===1)subMark='<span class="pay-mark sub-mark">'+esc(chanAbbrev(subList[0].name))+'</span>';
   else if(subList.length>1)subMark='<span class="pay-mark sub-mark">固定×'+subList.length+'</span>';
-  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'" aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name;}).join('、'))+'繳款日':'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
+  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'"'+tab+' aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name;}).join('、'))+'繳款日':'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
  }
  var isCur=mm.year===now.getFullYear()&&mm.month===now.getMonth()+1;
  var note=hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款日'
   :(hasSub?'<span style="color:var(--danger);font-weight:750">●</span> 固定支出扣款'
   :(isCur?'本月':''));
- return '<div class="cal-scroll'+((hasPay||hasSub)?' chan':'')+'" id="cal-scroll">'+
-  '<section class="cal-month" data-y="'+mm.year+'" data-m="'+mm.month+'">'+
+ return '<section class="cal-month '+(preview?('cal-preview cal-preview-'+preview):'cal-current')+'" data-y="'+mm.year+'" data-m="'+mm.month+'"'+(preview?' aria-hidden="true"':'')+'>'+
   '<div class="cal-head"><span class="cm num">'+mm.month+'月</span><span class="cy num">'+mm.year+'年</span>'+
   (note?'<span class="cnote">'+note+'</span>':'')+
-  '<span class="cal-nav"><button class="cal-nav-btn prev" data-cal-prev aria-label="上個月">'+icon('chev',20)+'</button>'+
-  '<button class="cal-nav-btn next" data-cal-next aria-label="下個月">'+icon('chev',20)+'</button></span></div>'+
+  '<span class="cal-nav"><button class="cal-nav-btn prev" data-cal-prev'+tab+' aria-label="上個月">'+icon('chev',20)+'</button>'+
+  '<button class="cal-nav-btn next" data-cal-next'+tab+' aria-label="下個月">'+icon('chev',20)+'</button></span></div>'+
   '<div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>'+
-  '<div class="cal-grid" style="--cal-rows:'+weeks+'">'+cells+'</div></section></div>';
+  '<div class="cal-grid" style="--cal-rows:'+weeks+'">'+cells+'</div></section>';
+}
+function calendarHTML(){
+ var isChan=ui.tab==='channel';
+ var hasPay=isChan&&data.channels.some(function(ch){return !!ch.payDay;});
+ var calSubs=!isChan?data.fixed.filter(function(fx){return fx.enabled&&fx.cycle!=='weekly';}):[];
+ var ctx={byDate:txEntriesByDate(),today:todayStr(),now:new Date(),
+  isChan:isChan,hasPay:hasPay,calSubs:calSubs,hasSub:calSubs.length>0};
+ /* the selected month at its natural height defines the card; the
+    neighbouring months are clipped outside it and only slide in as
+    a preview while dragging, so at rest no other month peeks in
+    and no row of the current month is clipped */
+ var idx=ui.selYear*12+(ui.selMonth-1);
+ var prev={year:Math.floor((idx-1)/12),month:(idx-1)%12+1};
+ var cur={year:ui.selYear,month:ui.selMonth};
+ var next={year:Math.floor((idx+1)/12),month:(idx+1)%12+1};
+ return '<div class="cal-scroll'+((hasPay||ctx.hasSub)?' chan':'')+'" id="cal-scroll">'+
+  '<div class="cal-track">'+
+  calMonthHTML(prev,ctx,'prev')+calMonthHTML(cur,ctx,null)+
+  calMonthHTML(next,ctx,'next')+
+  '</div></div>';
 }
 function bindCalendar(dir){
  var cal=document.getElementById('cal-scroll');if(!cal)return;
  if(dir)cal.classList.add(dir>0?'cal-in-r':'cal-in-l');
- var prev=cal.querySelector('[data-cal-prev]'),next=cal.querySelector('[data-cal-next]');
- if(prev)prev.onclick=function(){shiftSelMonth(-1);};
- if(next)next.onclick=function(){shiftSelMonth(1);};
- /* horizontal swipe switches month; the click that follows a swipe
-    must not also open the day under the finger */
- var sx=0,sy=0,swiped=0;
- cal.addEventListener('touchstart',function(e){
-  var t=e.changedTouches[0];sx=t.clientX;sy=t.clientY;},{passive:true});
- cal.addEventListener('touchend',function(e){
-  var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
-  if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5){
-   swiped=Date.now();shiftSelMonth(dx<0?1:-1);}
- },{passive:true});
+ var track=cal.querySelector('.cal-track');
+ var cur=cal.querySelector('.cal-month.cal-current');
+ var prev=cur?cur.querySelector('[data-cal-prev]'):null;
+ var next=cur?cur.querySelector('[data-cal-next]'):null;
+ /* drag paging: the track follows the finger 1:1 (transform only,
+    no layout reads per move), the neighbouring month slides in as
+    a preview, and release snaps across or springs back based on
+    distance + flick velocity. The click that follows a drag must
+    not also open the day under the finger. */
+ var drag=null,animating=false,swiped=0;
+ function setX(dx){track.style.transform='translate3d('+dx+'px,0,0)';}
+ function snapTo(target,commit,fromX,vx){
+  if(animating||!track)return;
+  animating=true;
+  var width=cal.clientWidth||1;
+  var remain=Math.abs(target-fromX);
+  var dur=REDUCED?0:Math.max(150,Math.min(380,remain/width*430));
+  if(vx&&Math.abs(vx)>0.45&&remain>0)
+   dur=Math.max(140,Math.min(dur,remain/Math.abs(vx)));
+  if(commit){
+   var idx=ui.selYear*12+(ui.selMonth-1)+commit;
+   ui.selYear=Math.floor(idx/12);ui.selMonth=idx%12+1;
+   updateHero();
+  }
+  track.classList.add('cal-anim');
+  track.style.transitionDuration=dur+'ms';
+  void track.offsetWidth; /* commit the transition before moving */
+  setX(target);
+  setTimeout(function(){
+   if(!document.body.contains(cal))return;
+   if(commit){cal.outerHTML=calendarHTML();bindCalendar(0);}
+   else{
+    track.classList.remove('cal-anim');
+    track.style.transitionDuration='';
+    track.style.transform='';
+    animating=false;
+   }
+  },dur+40);
+ }
+ if(prev)prev.onclick=function(){
+  if(Date.now()-swiped<400||animating)return;
+  snapTo(cal.clientWidth,-1,0,0);};
+ if(next)next.onclick=function(){
+  if(Date.now()-swiped<400||animating)return;
+  snapTo(-cal.clientWidth,1,0,0);};
+ cal.addEventListener('pointerdown',function(e){
+  if(animating||drag)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,dx:0,locked:false,
+   width:cal.clientWidth||1,lastX:e.clientX,lastT:performance.now(),vx:0};
+ });
+ cal.addEventListener('pointermove',function(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.locked){
+   if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+   /* mostly vertical: the page scroll owns this gesture */
+   if(Math.abs(dx)<=Math.abs(dy)*1.15){drag=null;return;}
+   drag.locked=true;
+   cal.classList.add('cal-dragging');
+   try{cal.setPointerCapture(drag.id);}catch(err){}
+  }
+  e.preventDefault();
+  dx=Math.max(-drag.width,Math.min(drag.width,dx));
+  drag.dx=dx;
+  var now=performance.now(),dt=now-drag.lastT;
+  if(dt>0){
+   var v=(e.clientX-drag.lastX)/dt;
+   drag.vx=drag.vx*0.65+v*0.35;
+   drag.lastX=e.clientX;drag.lastT=now;
+  }
+  setX(dx);
+ });
+ function endDrag(e,cancelled){
+  if(!drag||e.pointerId!==drag.id)return;
+  var d=drag;drag=null;
+  cal.classList.remove('cal-dragging');
+  if(!d.locked)return;
+  swiped=Date.now();
+  var commit=0;
+  if(!cancelled){
+   if(d.dx<=-d.width*0.22||(d.dx<-24&&d.vx<-0.45))commit=1;
+   else if(d.dx>=d.width*0.22||(d.dx>24&&d.vx>0.45))commit=-1;
+  }
+  snapTo(commit===1?-d.width:(commit===-1?d.width:0),commit,d.dx,d.vx);
+ }
+ cal.addEventListener('pointerup',function(e){endDrag(e,false);});
+ cal.addEventListener('pointercancel',function(e){endDrag(e,true);});
  cal.addEventListener('click',function(e){
   if(Date.now()-swiped<400)return;
   var dayBtn=e.target.closest?e.target.closest('[data-day]'):null;
-  if(dayBtn)openDaySheet(dayBtn.dataset.day);
+  if(dayBtn&&!dayBtn.closest('.cal-preview'))openDaySheet(dayBtn.dataset.day);
  });
 }
 function setSelMonth(y,m,dir){
@@ -4320,11 +4449,19 @@ function extraHTML(){
  }).join('');
  return '<div class="card extra-card"><div class="extra-head"><h2>各渠道支出</h2><button class="more" id="btn-manage-chan">管理渠道 ›</button></div>'+rows+'</div>';
 }
+function voicePasteHTML(){
+ if(!voicePasteHint)return '';
+ return '<button class="card entry-card voice-paste" id="btn-voice-paste" aria-label="貼上語音記帳">'+
+ '<span class="avatar">'+styledIcon('mic',23)+'</span>'+
+ '<span class="entry-main"><span class="entry-name">貼上語音記帳</span>'+
+ '<span class="entry-sub">捷徑說完後點這裡，讀剪貼簿填入確認表單</span></span>'+
+ '<span class="entry-chev">'+icon('chev',18)+'</span></button>';
+}
 function homeHTML(){
  var now=new Date();
  var isCur=ui.selYear===now.getFullYear()&&ui.selMonth===now.getMonth()+1;
  var isChan=ui.tab==='channel';
- return '<div class="home-grid">'+
+ return voicePasteHTML()+'<div class="home-grid">'+
  '<div class="home-hero" id="home-hero">'+(isChan?channelChartHTML(ui.selYear,ui.selMonth):heroHTML(ui.selYear,ui.selMonth,ui.tab,true))+'</div>'+
  '<div class="home-cal">'+calendarHTML()+
  '<button class="today-btn'+(isCur?'':' show')+'" id="btn-today" aria-label="回到今天"><span class="td-num num">'+now.getDate()+'</span>今天</button></div>'+
@@ -4515,17 +4652,17 @@ function themeHTML(){
  reminderHTML()+
  '<section class="section"><h2>語音記帳</h2><p class="desc">用 iPhone 捷徑說一句話就記一筆，不用手打，AI 會幫你拆好欄位。</p><div class="panel">'+
  '<div class="voice-ver">AI 版（聽得懂人話，儲存前先確認）</div>'+
- '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>。AI 會拆金額、品項、支項、渠道、日期，開啟 App 後先跳出填好的表單，你確認沒錯再按儲存，不會直接存。</p><ol class="steps">'+
- '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「AI 記一筆」。</li>'+
+ '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App，App 會跳出填好的表單，你確認沒錯再按儲存，不會直接存。</p><ol class="steps">'+
+ '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「記帳」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
- '<li>加入動作「<b>URL 編碼</b>」，輸入選「使用模型」的結果。<b>這步不能省</b>：模型回傳裡有中文和符號，沒編碼就直接開網址，後面整段常常被丟掉，表單就會是空的。</li>'+
- '<li>加入動作「<b>文字</b>」，內容先貼這個 App 的分享連結，<b>緊接著</b>「<b>?ai=1&</b>」（網址和 ? 之間不要有空格），最後接「URL 編碼」的結果變數。</li>'+
- '<li>加入動作「<b>開啟 URL</b>」，對象選上一步的文字。</li>'+
- '<li>之後喊「嘿 Siri，AI 記一筆」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」，App 會跳出填好的表單，確認後儲存。</li></ol>'+
+ '<li>加入動作「<b>拷貝到剪貼簿</b>」，拷貝的內容選「使用模型」的「<b>回應</b>」。</li>'+
+ '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/</b>」（用下面的按鈕複製貼上最準）。<b>後面不要接任何參數</b>：webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari），記帳內容走剪貼簿，不走網址。</li>'+
+ '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App 若沒有自動跳表單，點首頁的「<b>貼上語音記帳</b>」，系統跳出「貼上」時點允許，表單就會填好，確認後儲存。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
  '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試填入（咖啡 120）</button></div>'+
- '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用同一種開法。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的。先決定平常要用哪種（建議把分享連結加到主畫面，之後都點圖示開），捷徑的網址也要用同一個，帳才不會記到另一邊。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。若表單跳出來卻沒填，表單上方會寫實際收到什麼，照著檢查哪一步沒接好。</p></div></section>'+
+ '<div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="btn-copy-webapp">'+icon('link',18)+'複製開啟網址 webapp://budget-app-zeno.vercel.app/</button></div>'+
+ '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用桌面 App 那一份。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的；上面的 webapp:// 網址開的就是桌面 App，帳會記在同一份。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。App 處理完會清掉剪貼簿裡的記帳內容，不會重複跳表單。若表單跳出來卻沒填，表單上方會寫實際收到什麼，照著檢查哪一步沒接好。</p></div></section>'+
  '<section class="section"><h2>關於</h2><p class="desc">你不理錢錢不理你 · 資料格式版本 <span class="num">v'+data.schemaVersion+'</span>，之後升級雲端同步或上架時，備份檔可直接搬移。</p></section>';
 }
 
@@ -4661,6 +4798,8 @@ function bind(){
  var v=ui.view;
  bindExtra();
  bindCalendar();
+ var voicePaste=document.getElementById('btn-voice-paste');
+ if(voicePaste)voicePaste.onclick=function(){checkClipboardVoice(true);};
  var todayBtn=document.getElementById('btn-today');
  if(todayBtn)todayBtn.onclick=function(){
   var now=new Date();
@@ -4919,20 +5058,28 @@ function bind(){
    channelId:'cash',date:todayStr(),ai:true,
    aiNote:'這是測試填入：語音捷徑成功時，跳出的就是這種填好的表單，確認後按儲存才會記帳。'});
  };
- var copyAi=document.getElementById('btn-copy-ai-prompt');
- if(copyAi)copyAi.onclick=function(){
-  function done(){toast('AI 指令範本已複製，貼到捷徑「使用模型」裡');}
+ function copyForShortcut(text,msg){
+  function done(){toast(msg);}
   if(navigator.clipboard&&navigator.clipboard.writeText){
-   navigator.clipboard.writeText(AI_VOICE_PROMPT).then(done,function(){fallbackCopy();});
+   navigator.clipboard.writeText(text).then(done,function(){fallbackCopy();});
   }else fallbackCopy();
   function fallbackCopy(){
-   var ta=document.createElement('textarea');ta.value=AI_VOICE_PROMPT;
+   var ta=document.createElement('textarea');ta.value=text;
    ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
    ta.focus();ta.select();
    try{document.execCommand('copy');done();}
-   catch(e){toast('複製失敗，請長按範本手動複製');}
+   catch(e){toast('複製失敗，請長按文字手動複製');}
    ta.remove();
   }
+ }
+ var copyAi=document.getElementById('btn-copy-ai-prompt');
+ if(copyAi)copyAi.onclick=function(){
+  copyForShortcut(AI_VOICE_PROMPT,'AI 指令範本已複製，貼到捷徑「使用模型」裡');
+ };
+ var copyWebapp=document.getElementById('btn-copy-webapp');
+ if(copyWebapp)copyWebapp.onclick=function(){
+  copyForShortcut('webapp://budget-app-zeno.vercel.app/',
+   '開啟網址已複製，貼到捷徑「開啟 URL」裡');
  };
 }
 /* ============ invoice QR scanner (Taiwan e-invoice) ============ */
@@ -5923,9 +6070,10 @@ function ensureCurrentMonth(){
    '#', or the spoken sentence pasted bare after '?'. Extract the known
    fields from anywhere in the query instead of demanding a clean
    query string, so the form still gets filled. */
-function parseShortcutParams(){
- var raw=((location.search||'').replace(/^\?/,'')+'&'+
-  (location.hash||'').replace(/^#/,''));
+function parseShortcutParams(rawOverride){
+ var raw=(rawOverride!=null)?String(rawOverride)
+  :((location.search||'').replace(/^\?/,'')+'&'+
+   (location.hash||'').replace(/^#/,''));
  var dec=function(t){try{return decodeURIComponent(t.replace(/\+/g,' '));}catch(e){return t;}};
  raw=dec(raw);
  /* the shortcut URL-encodes the model output as one blob, so the
@@ -5967,8 +6115,8 @@ function parseShortcutParams(){
  out._raw=raw.replace(/&+/g,'&').replace(/^&|&$/g,'').trim().slice(0,80);
  return out;
 }
-function handleVoiceParams(){
- var q=parseShortcutParams();
+function handleVoiceParams(rawOverride,source){
+ var q=parseShortcutParams(rawOverride);
  var voice=q.voice,item=q.item,amount=q.amount;
  var isAI=q.ai==='1'||q.ai==='true'||!!(q.category||q.channel||q.date);
  if(!voice&&!item&&!amount&&!isAI)return false;
@@ -5985,8 +6133,11 @@ function handleVoiceParams(){
   if(pv.amount!=null){parsed.amount=pv.amount;if(pv.item)parsed.item=pv.item;}
  }
  var chanName=q.channel,catName=q.category,dateParam=q.date;
- /* clear params first so a refresh / reopen never records twice */
- try{history.replaceState(null,'',location.pathname);}catch(e){}
+ /* clear URL params first so a refresh / reopen never records
+    twice; clipboard input is cleared by the clipboard handler */
+ if(source!=='clipboard'){
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+ }
  if(isAI){
   /* AI mode: prefill the add form and let the user confirm before saving */
   var dateVal=parseDateParam(dateParam)||todayStr();
@@ -6004,7 +6155,7 @@ function handleVoiceParams(){
    ?'AI 已幫你填好，請確認沒錯再按儲存。'
    :'捷徑有開啟 App，但沒收到品項和金額'+((q._raw&&q._raw!=='ai=1')
      ?'（實際收到的是「'+q._raw+'」）':'（「使用模型」那步好像沒有回傳內容）')
-     +'。檢查捷徑：使用模型後要加「URL 編碼」，「文字」那格是網址+?ai=1&+編碼結果，網址和 ? 之間不要有空格。也可以先手動補上。'];
+     +'。檢查捷徑順序：聽寫→使用模型→拷貝到剪貼簿（回應）→開啟 URL webapp://budget-app-zeno.vercel.app/，不要漏掉拷貝那步。也可以先手動補上。'];
   if(catName&&!catMatched)notes.push('支項「'+catName+'」配不到現有支項，先放在「'+aiCat.name+'」，可自行改選。');
   else if(catName&&aiCat.name!==catName)notes.push('支項「'+catName+'」已對應到「'+aiCat.name+'」。');
   if(chanName&&!chanMatched)notes.push('渠道「'+chanName+'」配不到現有渠道，先用「'+aiCh.name+'」，可自行改選。');
@@ -6042,6 +6193,120 @@ function handleVoiceParams(){
  }
  return true;
 }
+/* ============ voice clipboard intake ============
+   webapp:// opens the home-screen app but iOS drops any URL
+   parameters, so the shortcut copies the model response to the
+   clipboard instead and opens webapp://budget-app-zeno.vercel.app/
+   bare. On open / return to foreground we try to read the
+   clipboard; iOS normally refuses without a user gesture, so then
+   the home screen shows a 貼上語音記帳 button and the tap (plus the
+   system paste prompt) provides the gesture. Handled content is
+   cleared from the clipboard and remembered for the session, so
+   the same entry never pops twice. Unrelated clipboard content is
+   never touched. */
+function isIOSDevice(){
+ return /iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+function overlayOpen(){
+ var r=document.getElementById('overlay-root');
+ return !!(r&&r.children.length);
+}
+function setVoicePasteHint(show){
+ if(voicePasteHint===show)return;
+ voicePasteHint=show;
+ if(ui.view.type==='home'&&!overlayOpen()){
+  var sy=window.scrollY;render();window.scrollTo(0,sy);
+ }
+}
+function looksLikeVoiceParams(text){
+ if(!text||text.length>600)return false;
+ var t=String(text).replace(/＝/g,'=').replace(/＆/g,'&');
+ /* the copied instruction template contains the same shape with
+    placeholder values; never treat it as an entry */
+ if(t.indexOf('記帳助理')>=0||/item\s*=\s*品項/.test(t)||
+    /amount\s*=\s*金額/.test(t))return false;
+ var hasAI=/(^|[?&\s"'])ai\s*["']?\s*[:=]\s*["']?(1|true)\b/i.test(t);
+ var hasField=/(^|[?&\s"'])(item|amount|品項|項目|內容|金額)\s*["']?\s*[:=]\s*["']?[^\s&"',}]+/i.test(t);
+ return hasAI&&hasField;
+}
+function clipSignature(text){
+ var s=String(text||'').trim().replace(/^[?#]/,'');
+ try{s=decodeURIComponent(s);}catch(e){}
+ return s.replace(/\s+/g,' ');
+}
+function clearClipboard(){
+ if(!navigator.clipboard||!navigator.clipboard.writeText)return;
+ /* some WebKit versions reject an empty string; a single space
+    still overwrites the entry so it cannot trigger again */
+ navigator.clipboard.writeText('').catch(function(){
+  return navigator.clipboard.writeText(' ');
+ }).catch(function(){});
+}
+function handleClipboardText(text,manual){
+ var raw=String(text||'').trim();
+ if(!looksLikeVoiceParams(raw)){
+  if(manual)toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
+  setVoicePasteHint(false);
+  return false;
+ }
+ var sig=clipSignature(raw);
+ if(!manual&&sig===lastHandledClip){
+  setVoicePasteHint(false);
+  return false;
+ }
+ if(overlayOpen()&&!manual){
+  /* a sheet is already up: leave the content in place and offer
+     the paste button on home once it closes */
+  setVoicePasteHint(true);
+  return false;
+ }
+ lastHandledClip=sig;
+ setVoicePasteHint(false);
+ clearClipboard();
+ return handleVoiceParams(raw,'clipboard');
+}
+function checkClipboardVoice(manual){
+ if(!manual){
+  /* automatic checks only where the shortcut flow lives, so
+     desktop browsers never get a clipboard permission prompt */
+  if(!isIOSDevice()&&!/[?&]voicepaste=1/.test(location.search))return;
+  if(document.hidden)return;
+  var now=Date.now();
+  if(now-lastClipCheck<700)return;
+  lastClipCheck=now;
+ }
+ if(clipCheckBusy)return;
+ if(!navigator.clipboard||!navigator.clipboard.readText){
+  if(manual)toast('這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試');
+  else setVoicePasteHint(true);
+  return;
+ }
+ clipCheckBusy=true;
+ navigator.clipboard.readText().then(function(text){
+  clipCheckBusy=false;
+  handleClipboardText(text,manual);
+ },function(){
+  clipCheckBusy=false;
+  if(manual)toast('沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑');
+  setVoicePasteHint(true);
+ });
+}
+document.addEventListener('visibilitychange',function(){
+ if(!document.hidden)checkClipboardVoice(false);
+});
+window.addEventListener('focus',function(){checkClipboardVoice(false);});
+window.addEventListener('pageshow',function(){checkClipboardVoice(false);});
+/* if params were waiting behind an open sheet, pick them up as
+   soon as the last sheet closes */
+(function(){
+ var root=document.getElementById('overlay-root');
+ if(!root||!window.MutationObserver)return;
+ new MutationObserver(function(){
+  if(!overlayOpen()&&voicePasteHint&&!document.hidden)
+   setTimeout(function(){checkClipboardVoice(false);},80);
+ }).observe(root,{childList:true});
+})();
 /* ============ daily reminder ============ */
 /* Web limitation, stated in settings: while the app is open (or reopened
    after the set time) we show a system notification if permission was
@@ -6150,8 +6415,14 @@ document.addEventListener('focusin',function(e){
 detectRail();
 var autoPosted=runFixed();
 render();
-if(!handleVoiceParams()&&autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
+var urlVoiceRaw=(location.search||'').replace(/^\?/,'');
+var urlVoiceHandled=handleVoiceParams();
+if(urlVoiceHandled)lastHandledClip=clipSignature(urlVoiceRaw);
+else if(autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
 checkReminder();
+/* clipboard route: the shortcut copied the entry then opened the
+   app bare; check now, and again on every return to foreground */
+if(!urlVoiceHandled)checkClipboardVoice(false);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeOverlay();});
 window.addEventListener('resize',function(){detectRail();placeNotch();syncKeyboard();});
 window.addEventListener('orientationchange',function(){setTimeout(function(){detectRail();placeNotch();},60);});
