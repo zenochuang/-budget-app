@@ -3003,17 +3003,20 @@ button:focus{outline:none}
 .vp-actions .vp-paste{flex:1.7}
 .vp-actions .vp-paste:disabled{opacity:.55}
 .vp-note{color:var(--text3);font-size:13px;text-align:center;margin:12px 0 2px}
-/* ===== v39: voice return pill =====
+/* ===== v40: voice pill, never suppressed =====
    iOS drops the #voicepaste=1 mark when webapp:// foregrounds the
    already-running home-screen app, and it refuses silent clipboard
-   reads, so the app cannot peek for ai= content on return. Where a
-   silent read is allowed, ai= content pops the paste window and
-   anything else pops nothing. Where it is refused (iPhone), this
-   small pill is the fallback: it appears briefly on return to
-   foreground, auto-hides, never blocks the page, and one tap on it
-   supplies the gesture iOS needs before its own 貼上 confirmation.
-   A normal open therefore never gets the big window; at most this
-   pill for a few seconds, and its X snoozes it. */
+   reads, so the app cannot tell a shortcut return from a plain
+   open. The pill therefore shows on every entry — cold start,
+   return to foreground, focus, pageshow — plain manual opens
+   included, and it is shown synchronously before any clipboard
+   probe so a refused or hanging read can never swallow it. It
+   stays until tapped or closed with its X (which only closes it
+   for this foreground; the next entry shows it again — no
+   snooze, no quick-return or cold-start suppression). Where a
+   silent read is allowed and finds ai= content, the paste window
+   replaces the pill. One tap on the pill supplies the gesture
+   iOS needs before its own 貼上 confirmation. */
 #voice-pill{position:fixed;z-index:65;display:none;align-items:stretch;gap:2px;
  right:max(16px,calc(50% - 264px));
  bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
@@ -3668,21 +3671,24 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){if(
 save();
 var _now0=new Date();
 var ui={tab:'budget',prevTab:'budget',view:{type:'home'},prevView:null,homeScroll:0,selYear:_now0.getFullYear(),selMonth:_now0.getMonth()+1};
-/* voice clipboard state (v39). iOS drops the #voicepaste=1 mark
+/* voice clipboard state (v40). iOS drops the #voicepaste=1 mark
    when webapp:// foregrounds the already-running home-screen app
    (the whole path/fragment is ignored), and it refuses silent
-   clipboard reads, so neither signal alone can drive the flow.
-   Layered instead: (1) a surviving mark pops the paste window;
-   (2) on return to foreground a silent clipboard probe runs —
-   where the browser allows it, ai= content pops the window and
-   anything else pops nothing, so a normal open stays quiet;
-   (3) where the probe is refused (iPhone), a small auto-hiding
-   pill offers the one tap iOS needs, instead of the big window
-   on every open (v36) or nothing at all (v37/v38).
-   handled/dismissed signatures and pill snoozes persist in their
-   own localStorage key (user data untouched), so the same entry
-   never re-pops or records twice across cold starts, and saying
-   稍後 / X is remembered for that exact entry. */
+   clipboard reads, so a shortcut return is indistinguishable
+   from a plain open. Nothing is suppressed any more: every entry
+   (cold start, return to foreground, focus, pageshow) shows the
+   pill synchronously, before the clipboard probe, so the voice
+   flow always has its one tap waiting. A surviving mark or ai=
+   content the probe can read upgrades the pill to the paste
+   window. Closing the pill (X), saying 稍後, or recording an
+   entry only hides it for the current foreground; the next
+   entry shows it again. handled/dismissed signatures persist in
+   their own localStorage key (user data untouched) so the same
+   entry never records twice or re-pops the big window, but they
+   never hide the pill. The old pillSnoozeUntil / emptyCheckUntil
+   fields are read for compatibility and then cleared — v39's
+   snoozes were exactly what swallowed the pill after a shortcut
+   run. */
 var voicePasteDismissed=false;
 /* a voice check is waiting behind another sheet; re-run it when
    the last sheet closes */
@@ -3693,8 +3699,8 @@ try{
  if(_vcs&&typeof _vcs==='object'){
   voiceClipState.handledSig=String(_vcs.handledSig||'');
   voiceClipState.dismissedSig=String(_vcs.dismissedSig||'');
-  voiceClipState.pillSnoozeUntil=+_vcs.pillSnoozeUntil||0;
-  voiceClipState.emptyCheckUntil=+_vcs.emptyCheckUntil||0;
+  voiceClipState.pillSnoozeUntil=0;
+  voiceClipState.emptyCheckUntil=0;
  }
 }catch(e){}
 function saveVoiceClipState(){
@@ -3706,6 +3712,10 @@ var lastHandledClip=voiceClipState.handledSig,clipCheckBusy=false,lastClipCheck=
 var pendingVoiceText='',pendingVoiceSig='';
 var voiceHiddenAt=0,voiceHiddenMs=0,voicePillTimer=null,voicePillWasVisible=false;
 var voiceProbeAt=0,voiceCaptureBusy=false,voiceModalSig='',voiceModalHandled=false;
+/* pill closed (X / 稍後 / recorded) in the current foreground;
+   entry events clear it, internal re-checks respect it so the
+   pill never resurrects right after the user dealt with it */
+var voicePillClosedAt=0,voiceHandledAt=0;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fmt(n){n=+n||0;if(Math.abs(n)<0.005)n=0;var neg=n<0;var a=Math.abs(n);var s=a.toLocaleString('en-US',{minimumFractionDigits:(a%1?2:0),maximumFractionDigits:2});return (neg?'-$':'$')+s;}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -5114,13 +5124,13 @@ function themeHTML(){
  reminderHTML()+
  '<section class="section"><h2>語音記帳</h2><p class="desc">用 iPhone 捷徑說一句話就記一筆，不用手打，AI 會幫你拆好欄位。</p><div class="panel">'+
  '<div class="voice-ver">AI 版（聽得懂人話，點一下直接記錄）</div>'+
- '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App。回到 App 時會先自動檢查剪貼簿：讀得到、而且是語音記帳格式（ai= 開頭）才跳出「語音記帳」視窗，平常開 App 不跳大視窗，首頁也不顯示語音卡片。iPhone 不准網頁 App 偷看剪貼簿、也會把網址後面的記號丟掉，所以在 iPhone 上從背景回到 App 時，右下角會短暫出現「剛跑完語音捷徑？」小提示：點它、再點系統跳出的「貼上」允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。小提示幾秒後自己消失，忽略它或點 X 關掉後一段時間不再出現；剛開 App 不會跳，若捷徑把 App 冷啟動叫醒、沒看到提示，回這一頁點下面「讀取剪貼簿語音記帳」手動讀一次就好。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。捷徑不用改，照下面設定就好。</p><ol class="steps">'+
+ '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App。不管捷徑是把 App 冷啟動叫醒、從背景拉回前景，還是平常手動開 App，右下角都會出現「剛跑完語音捷徑？」小提示，不會被抑制（iPhone 不准網頁 App 偷看剪貼簿、也會把網址後面的記號丟掉，分不出是不是語音開啟，所以每次開啟都出現）：點它、再點系統跳出的「貼上」允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。若 App 讀得到剪貼簿、而且是語音記帳格式（ai= 開頭），會直接跳出「語音記帳」視窗。小提示不會自己消失，點 X 只關掉這一次，下次開 App 或回前景會再出現；也可以回這一頁點下面「讀取剪貼簿語音記帳」手動讀。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。捷徑不用改，照下面設定就好。</p><ol class="steps">'+
  '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「記帳」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
  '<li>加入動作「<b>拷貝到剪貼簿</b>」，拷貝的內容選「使用模型」的「<b>回應</b>」。</li>'+
  '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/#voicepaste=1</b>」（用下面的按鈕複製貼上最準）。webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari）；最後的 <b>#voicepaste=1</b> 是備用記號，iOS 有時會把它丟掉，丟掉也沒關係，App 回到前景會改看剪貼簿（見上面說明）。記帳內容走剪貼簿，不走網址，後面不要接其他參數。</li>'+
- '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App：跳出「語音記帳」視窗就點「<b>讀取並存入</b>」；只出現右下角小提示就點小提示。接著系統跳出「貼上」詢問時點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若什麼都沒出現，先確認捷徑有跑完（「拷貝到剪貼簿」那步不能漏），再回這一頁點下面「<b>讀取剪貼簿語音記帳</b>」手動讀一次。不想現在記就點「<b>稍後</b>」或小提示的 X，之後重新跑一次捷徑再記。</li></ol>'+
+ '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App：跳出「語音記帳」視窗就點「<b>讀取並存入</b>」；只出現右下角小提示就點小提示。接著系統跳出「貼上」詢問時點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若點了小提示卻說沒有內容，先確認捷徑有跑完（「拷貝到剪貼簿」那步不能漏），再回這一頁點下面「<b>讀取剪貼簿語音記帳</b>」手動讀一次。不想現在記就點「<b>稍後</b>」或小提示的 X，下次開 App 小提示會再出現。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
  '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試直接記帳（咖啡 120，可復原）</button></div>'+
  '<div class="btn-row" style="margin-top:10px"><button class="btn primary" id="btn-read-voice-clip">'+icon('mic',18)+'讀取剪貼簿語音記帳</button></div>'+
@@ -6700,31 +6710,38 @@ function handleVoiceParams(rawOverride,source){
  }
  return true;
 }
-/* ============ voice clipboard intake (v39) ============
+/* ============ voice clipboard intake (v40) ============
    The shortcut copies the model response to the clipboard and
    opens webapp://budget-app-zeno.vercel.app/#voicepaste=1, but
    iOS ignores the path/fragment when that foregrounds the
    already-running home-screen app, and it refuses silent
    clipboard reads (readText needs a tap, then its own 貼上
-   confirmation). So the flow is layered and the shortcut itself
-   needs no change:
-   1. A surviving #voicepaste=1 / ?voicepaste=1 mark (cold start,
-      hashchange, or a late-arriving mark after foregrounding)
-      pops the paste window.
-   2. On cold start and every return to foreground, a silent
-      clipboard probe runs. Where the browser allows it, only
-      ai= format content pops the paste window (with a preview,
-      confirm uses the already-read text); non-voice, already
-      handled, or already dismissed content pops nothing, so a
-      normal open stays quiet.
-   3. Where the probe is refused (iPhone), a small pill appears
-      briefly instead of the big window: one tap on it supplies
-      the gesture, iOS shows 貼上, and ai= content records
-      directly. The pill auto-hides, quick app-switch returns
-      skip it, and its X snoozes it. Settings also has a manual
-      讀取剪貼簿語音記帳 button as a no-auto fallback.
-   Handled content is cleared from the clipboard and its
-   signature persisted, so the same entry never records twice. */
+   confirmation). A shortcut return therefore looks exactly like
+   a plain open, so nothing is suppressed: the shortcut itself
+   needs no change, and every entry shows the pill.
+   1. Cold start, return to foreground (visibilitychange),
+      window focus, pageshow (persisted or not) and hashchange
+      all show the pill synchronously, before any clipboard
+      probe — a refused, empty, non-voice or never-settling read
+      can no longer swallow it, and neither can a snooze left by
+      an earlier ignore / X / empty check (v39's failure). The
+      pill stays until tapped or closed; X only closes it for
+      the current foreground.
+   2. A surviving #voicepaste=1 / ?voicepaste=1 mark (cold
+      start, hashchange, or a late-arriving mark after
+      foregrounding) pops the paste window instead.
+   3. A silent clipboard probe still runs on entry. Where the
+      browser allows it and finds new ai= content, the paste
+      window (with a preview; confirm uses the already-read
+      text) replaces the pill. Non-voice, already handled or
+      dismissed content leaves the pill up — one tap on it
+      supplies the gesture, iOS shows 貼上, and ai= content
+      records directly. Settings also keeps its manual
+      讀取剪貼簿語音記帳 button.
+   If a sheet is open at entry, the pill waits and appears when
+   the sheet closes. Handled content is cleared from the
+   clipboard and its signature persisted, so the same entry
+   never records twice. */
 function voiceSignal(){
  return /[?&]voicepaste=1/.test(location.search)||
   /(^|[#&])voicepaste(=1)?($|&)/.test(location.hash);
@@ -6765,27 +6782,28 @@ function hideVoicePill(){
  if(el)el.classList.remove('show');
 }
 function armVoicePillTimer(){
- clearTimeout(voicePillTimer);
- voicePillTimer=setTimeout(function(){
-  /* ignored once: probably a plain open, so stay quiet a while
-     instead of offering the pill on every return */
-  voicePillWasVisible=false;
-  voiceClipState.pillSnoozeUntil=Date.now()+45*60*1000;
-  saveVoiceClipState();hideVoicePill();
- },9000);
+ /* no auto-hide any more: the pill stays until tapped or closed,
+    so it cannot vanish before the user looks at the screen */
+ clearTimeout(voicePillTimer);voicePillTimer=null;
 }
-function maybeShowVoicePill(kind){
- /* window focus alone is not a return, and a cold start is a
-    plain open: probe/signal only there, no pill. The pill is
-    for the warm return the shortcut actually produces. */
- if(kind==='focus'||kind==='cold')return;
- if(document.hidden||overlayOpen()||voicePasteModalOpen())return;
+function maybeShowVoicePill(kind,force){
+ /* force = a real entry (cold / return / focus / pageshow /
+    hashchange): always show, however quick the return and
+    whatever happened last time — a shortcut return cannot be
+    told apart from a plain open, so plain opens get it too.
+    Non-force calls are internal re-checks (probe settling,
+    sheet closing, delayed mark check): they respect a pill the
+    user already closed or dealt with in this foreground. */
+ if(document.hidden||voicePasteModalOpen())return;
  var now=Date.now();
- if(now<voiceClipState.pillSnoozeUntil||now<voiceClipState.emptyCheckUntil)return;
- /* a quick switch away and back is not a shortcut run (dictation
-    plus the model takes longer); a pill already up when the app
-    was hidden comes back regardless */
- if(kind==='return'&&voiceHiddenMs<3500&&!voicePillWasVisible)return;
+ if(force){
+  /* focus landing right after a recording / closing is the
+     system 貼上 bubble closing, not a new entry */
+  if(kind==='focus'&&((voiceHandledAt&&now-voiceHandledAt<3000)||
+   (voicePillClosedAt&&now-voicePillClosedAt<3000)))return;
+  voicePillClosedAt=0;
+ }else if(voicePillClosedAt)return;
+ if(overlayOpen()){voicePastePending=true;return;}
  var el=document.getElementById('voice-pill');if(!el)return;
  el.classList.add('show');
  armVoicePillTimer();
@@ -6800,9 +6818,8 @@ function maybeShowVoicePill(kind){
  };
  if(x)x.onclick=function(){
   voicePillWasVisible=false;
-  voiceClipState.pillSnoozeUntil=Date.now()+2*60*60*1000;
-  saveVoiceClipState();hideVoicePill();
-  toast('已關閉語音提示，設定裡可手動讀取剪貼簿');
+  voicePillClosedAt=Date.now();hideVoicePill();
+  toast('已關閉，下次開 App 會再出現；設定裡也可手動讀取');
  };
 })();
 /* the paste window: pops for a surviving shortcut mark, or for
@@ -6841,13 +6858,13 @@ function maybeShowVoicePasteModal(fromPending,capturedText){
   '<button type="button" class="btn primary vp-paste" id="vp-paste">'+
   (capturedText?'存入這筆':'讀取並存入')+'</button></div>'+
   '<p class="vp-note">'+(capturedText
-   ?'不想現在記就點「稍後」，這筆不會再自動跳出；重新跑一次捷徑才會再提醒。'
-   :'不想現在記就點「稍後」，之後重新跑一次捷徑就會再跳出這個視窗。')+'</p>',
+   ?'不想現在記就點「稍後」，這個視窗不會再自動跳出；下次開 App 右下角小提示會再出現，點它就能記。'
+   :'不想現在記就點「稍後」，下次開 App 右下角小提示會再出現，點它就能記。')+'</p>',
  function(ov){
   ov.dataset.voicePaste='1';
   ov.querySelector('#vp-later').onclick=function(){
    if(voiceModalSig)voiceClipState.dismissedSig=voiceModalSig;
-   voiceClipState.pillSnoozeUntil=Date.now()+10*60*1000;
+   voicePillClosedAt=Date.now();
    saveVoiceClipState();
    voiceModalSig='';pendingVoiceText='';pendingVoiceSig='';
    closeOverlay();
@@ -6923,10 +6940,10 @@ function handleClipboardText(text,manual,ov,source){
  if(!looksLikeVoiceParams(raw)){
   voicePastePending=false;
   if(source==='pill'){
-   /* we now know the clipboard has no entry; stay quiet a while
-      instead of offering the pill on every return */
-   voiceClipState.emptyCheckUntil=Date.now()+3*60*1000;
-   saveVoiceClipState();hideVoicePill();
+   /* clipboard has no entry right now; close for this foreground
+      only — the next entry (e.g. after the shortcut runs) shows
+      the pill again, no empty-check snooze */
+   voicePillClosedAt=Date.now();hideVoicePill();
    toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
   }
   else if(ov)setVoicePasteError(ov,'剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點「讀取並存入」。');
@@ -6938,8 +6955,8 @@ function handleClipboardText(text,manual,ov,source){
   /* already recorded (persisted across cold starts); only a
      legacy bare manual tap may repeat an identical entry */
   if(pendingVoiceSig===sig){pendingVoiceText='';pendingVoiceSig='';}
-  voiceClipState.pillSnoozeUntil=Date.now()+25*1000;
-  saveVoiceClipState();hideVoicePill();
+  voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
+  hideVoicePill();
   if(ov){voiceModalHandled=true;voiceModalSig='';closeOverlay();toast('這筆已經記過了');}
   else if(manual)toast('這筆已經記過了');
   return false;
@@ -6955,7 +6972,7 @@ function handleClipboardText(text,manual,ov,source){
  lastHandledClip=sig;
  voiceClipState.handledSig=sig;
  if(voiceClipState.dismissedSig===sig)voiceClipState.dismissedSig='';
- voiceClipState.pillSnoozeUntil=Date.now()+25*1000;
+ voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
  saveVoiceClipState();
  pendingVoiceText='';pendingVoiceSig='';
  voicePastePending=false;
@@ -6981,8 +6998,7 @@ function checkClipboardVoice(manual,ov,force,fromPending,source){
   if(ov)setVoicePasteError(ov,'這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試。');
   else{
    if(source==='pill'){
-    voiceClipState.pillSnoozeUntil=Date.now()+10*60*1000;
-    saveVoiceClipState();hideVoicePill();
+    voicePillClosedAt=Date.now();hideVoicePill();
    }
    toast('這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試');
   }
@@ -7015,10 +7031,12 @@ function checkClipboardVoice(manual,ov,force,fromPending,source){
   if(source==='pill'&&voicePillShown())armVoicePillTimer();
  });
 }
-/* silent probe on cold start / return to foreground: ai= content
-   pops the paste window, known non-voice content pops nothing,
-   and a refused read (iPhone) falls back to the pill */
-function probeClipboardVoice(kind){
+/* entry check: the pill goes up synchronously first (force on a
+   real entry), then a silent probe runs — new ai= content
+   upgrades the pill to the paste window, and every other
+   outcome (non-voice, handled, dismissed, refused, hanging)
+   simply leaves the pill where it is */
+function probeClipboardVoice(kind,force){
  if(document.hidden||voicePasteModalOpen())return;
  if(voiceSignal()){
   voicePasteDismissed=false;hideVoicePill();
@@ -7026,10 +7044,12 @@ function probeClipboardVoice(kind){
   else maybeShowVoicePasteModal(false);
   return;
  }
+ maybeShowVoicePill(kind,force);
  if(pendingVoiceText&&looksLikeVoiceParams(pendingVoiceText)){
   var psig=pendingVoiceSig||clipSignature(pendingVoiceText);
   if(psig===lastHandledClip||psig===voiceClipState.dismissedSig){
-   pendingVoiceText='';pendingVoiceSig='';hideVoicePill();return;
+   /* known entry: no big window again, pill stays as the tap */
+   pendingVoiceText='';pendingVoiceSig='';return;
   }
   if(overlayOpen()){voicePastePending=true;return;}
   maybeShowVoicePasteModal(true,pendingVoiceText);
@@ -7040,9 +7060,7 @@ function probeClipboardVoice(kind){
  if(now-voiceProbeAt<1200)return;
  voiceProbeAt=now;lastClipCheck=now;
  if(clipCheckBusy)return;
- if(!navigator.clipboard||!navigator.clipboard.readText){
-  maybeShowVoicePill(kind);return;
- }
+ if(!navigator.clipboard||!navigator.clipboard.readText)return;
  clipCheckBusy=true;
  navigator.clipboard.readText().then(function(text){
   clipCheckBusy=false;
@@ -7050,15 +7068,18 @@ function probeClipboardVoice(kind){
   if(looksLikeVoiceParams(text)){
    var sig=clipSignature(text);
    if(sig===lastHandledClip||sig===voiceClipState.dismissedSig){
-    hideVoicePill();return; /* known entry: never re-pop */
+    return; /* known entry: no big window again, pill stays */
    }
    pendingVoiceText=String(text).trim();pendingVoiceSig=sig;
    if(overlayOpen()){voicePastePending=true;return;}
    maybeShowVoicePasteModal(true,pendingVoiceText);
   }else{
-   /* clipboard is readable and holds no entry: stay quiet */
+   /* readable clipboard, no entry in it: pill stays anyway —
+      the shortcut may copy its entry a beat later, and a plain
+      open showing the pill is accepted */
    pendingVoiceText='';pendingVoiceSig='';
-   voicePastePending=false;hideVoicePill();
+   voicePastePending=false;
+   maybeShowVoicePill(kind,false);
   }
  },function(){
   clipCheckBusy=false;
@@ -7067,19 +7088,23 @@ function probeClipboardVoice(kind){
    voicePasteDismissed=false;hideVoicePill();
    if(overlayOpen())voicePastePending=true;
    else maybeShowVoicePasteModal(false);
-  }else maybeShowVoicePill(kind);
+  }else maybeShowVoicePill(kind,false);
  });
 }
 function scheduleVoiceReturn(kind){
- probeClipboardVoice(kind);
+ probeClipboardVoice(kind,true);
  /* the mark can land a beat after the app foregrounds; re-check
-    for it without re-probing the clipboard */
+    for it without re-probing the clipboard, and re-assert the
+    pill in case anything hid it during the entry shuffle
+    (a pill the user already closed stays closed) */
  [700,2000].forEach(function(ms){
   setTimeout(function(){
-   if(document.hidden||voicePasteModalOpen()||!voiceSignal())return;
-   voicePasteDismissed=false;hideVoicePill();
-   if(overlayOpen())voicePastePending=true;
-   else maybeShowVoicePasteModal(false);
+   if(document.hidden||voicePasteModalOpen())return;
+   if(voiceSignal()){
+    voicePasteDismissed=false;hideVoicePill();
+    if(overlayOpen())voicePastePending=true;
+    else maybeShowVoicePasteModal(false);
+   }else maybeShowVoicePill(kind,false);
   },ms);
  });
 }
@@ -7096,21 +7121,27 @@ document.addEventListener('visibilitychange',function(){
  }
 });
 window.addEventListener('focus',function(){
- if(!document.hidden)probeClipboardVoice('focus');
+ /* focus alone can be the only sign webapp:// foregrounded the
+    app (Siri overlay over an already-visible app fires no
+    visibilitychange), so it counts as an entry too */
+ if(!document.hidden)probeClipboardVoice('focus',true);
 });
 window.addEventListener('pageshow',function(e){
- if(e.persisted){
-  if(!voicePasteModalOpen())voicePasteDismissed=false;
-  voiceHiddenMs=voiceHiddenAt?Date.now()-voiceHiddenAt:10000;
-  voiceHiddenAt=0;
-  scheduleVoiceReturn('return');
- }
+ /* persisted (bfcache) or not: a pageshow is an entry either
+    way, and the cold-start call already covers first load, so
+    running it again here is harmless and idempotent */
+ if(!voicePasteModalOpen())voicePasteDismissed=false;
+ voiceHiddenMs=voiceHiddenAt?Date.now()-voiceHiddenAt:10000;
+ voiceHiddenAt=0;
+ scheduleVoiceReturn('return');
 });
 window.addEventListener('hashchange',function(){
- if(!voiceSignal()||document.hidden||voicePasteModalOpen())return;
- voicePasteDismissed=false;hideVoicePill();
- if(overlayOpen())voicePastePending=true;
- else maybeShowVoicePasteModal(false);
+ if(document.hidden||voicePasteModalOpen())return;
+ if(voiceSignal()){
+  voicePasteDismissed=false;hideVoicePill();
+  if(overlayOpen())voicePastePending=true;
+  else maybeShowVoicePasteModal(false);
+ }else probeClipboardVoice('return',true);
 });
 /* sheet closes: remember a dismissed paste window for its exact
    entry (X / backdrop, not just 稍後), and pick up a voice check
@@ -7121,7 +7152,7 @@ window.addEventListener('hashchange',function(){
  new MutationObserver(function(){
   if(!voicePasteModalOpen()&&voiceModalSig&&!voiceModalHandled){
    voiceClipState.dismissedSig=voiceModalSig;
-   voiceClipState.pillSnoozeUntil=Date.now()+10*60*1000;
+   voicePillClosedAt=Date.now();
    saveVoiceClipState();
    voiceModalSig='';pendingVoiceText='';pendingVoiceSig='';
   }
@@ -7243,14 +7274,15 @@ var urlVoiceHandled=handleVoiceParams();
 if(urlVoiceHandled){
  lastHandledClip=clipSignature(urlVoiceRaw);
  voiceClipState.handledSig=lastHandledClip;
- voiceClipState.pillSnoozeUntil=Date.now()+25*1000;
+ voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
  saveVoiceClipState();
 }
 else if(autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
 checkReminder();
-/* clipboard route: probe now (cold start), and again on every
-   return to foreground; ai= content pops the window, a refused
-   silent read falls back to the pill */
+/* clipboard route: pill + probe now (cold start — a shortcut
+   cold-launch must get the pill too), and again on every return
+   to foreground / focus / pageshow; ai= content pops the window,
+   anything else leaves the pill up */
 if(!urlVoiceHandled)scheduleVoiceReturn('cold');
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeOverlay();});
 /* dropdown menus: native <select> popovers flip direction by the OS
