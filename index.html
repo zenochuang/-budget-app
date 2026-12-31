@@ -3021,6 +3021,34 @@ html[data-pack="vivid"] .entry-card.voice-paste{background:#fbd3e3}
  .cal-track.cal-anim{transition:none}
  .cal-scroll.cal-in-r .cal-month.cal-current,
  .cal-scroll.cal-in-l .cal-month.cal-current{animation:none}}
+/* ===== v37: landscape calendar clip + channel due amounts =====
+   The v33 rule set overflow:visible on html.duo-rail .cal-scroll,
+   which out-specifies the v34 drag rule (.cal-scroll only), so on
+   the inner display (rail form) the neighbouring-month previews
+   were no longer clipped and painted over the hero column in
+   landscape. Clip at every width / form; previews never take taps.
+   Channel calendar: a pay-day cell now carries the channel name
+   and the amount due that day (two-line pill), and the channel
+   page lists this month's payments by date under the calendar. */
+.cal-scroll,html.duo-rail .cal-scroll{overflow:hidden}
+.cal-month.cal-preview{pointer-events:none}
+.cal-scroll.chan .cal-grid{
+ grid-template-rows:repeat(var(--cal-rows,6),minmax(66px,1fr))}
+.pay-mark.due{display:flex;flex-direction:column;align-items:center;
+ justify-content:center;height:auto;min-height:27px;max-width:100%;
+ padding:2px 3px;margin-top:2px;border-radius:9px;line-height:1.18;gap:0}
+.pay-mark.due .due-nm{max-width:100%;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;font-size:9.5px}
+.pay-mark.due .due-amt2{font-size:10px;font-weight:900;white-space:nowrap}
+.pay-mark.due-more{height:14px;min-height:14px;padding:0 5px;font-size:9px}
+.due-list-head{display:flex;align-items:baseline;gap:8px;margin:2px 0 4px}
+.due-list-head h2{margin:0;font-size:16.5px;font-weight:760}
+.due-list-head .due-total{margin-left:auto;font-weight:850;color:var(--accent2)}
+.due-day-badge{flex:0 0 auto;min-width:44px;text-align:center;
+ padding:5px 6px;border-radius:10px;background:var(--accent-dim);
+ color:var(--accent2);font-weight:850;font-size:13.5px}
+.due-none{color:var(--text2);font-size:13.5px;line-height:1.55;margin:6px 0 2px}
+.cal-head .cm,.cal-head .cy,.cal-head .cnote{white-space:nowrap;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -3329,12 +3357,15 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){if(
 save();
 var _now0=new Date();
 var ui={tab:'budget',prevTab:'budget',view:{type:'home'},prevView:null,homeScroll:0,selYear:_now0.getFullYear(),selMonth:_now0.getMonth()+1};
-/* voice clipboard state: hint = show the home paste button because
-   iOS would not let us read the clipboard without a tap;
-   dismissed = the paste window was already shown this foreground
-   session, so closing it never re-pops until the app leaves and
-   returns (reset when the page goes hidden) */
-var voicePasteHint=/[?&]voicepaste=1/.test(window.location.search);
+/* voice clipboard state: hint = show the home voice button;
+   dismissed = the paste window was already shown for this
+   shortcut signal, so closing it never re-pops on its own.
+   The window only pops when the shortcut opened the app with the
+   #voicepaste=1 mark (or ?voicepaste=1) — a normal icon open or
+   return to foreground never pops it (v37; v36 popped every open
+   because the silent clipboard read is always refused on iOS). */
+var voicePasteHint=/[?&]voicepaste=1/.test(window.location.search)||
+ /(^|[#&])voicepaste(=1)?($|&)/.test(window.location.hash);
 var voicePasteDismissed=false;
 /* valid voice content was seen waiting behind another sheet, so
    the paste window may pop when that sheet closes */
@@ -4243,8 +4274,8 @@ function calMonthHTML(mm,ctx,preview){
  var first=new Date(mm.year,mm.month-1,1),startDow=first.getDay();
  var days=new Date(mm.year,mm.month,0).getDate();
  var weeks=Math.ceil((startDow+days)/7);
- var dueMap={};
- if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);});
+ var dueMap={},dueTotals={};
+ if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);dueTotals[ch.id]=channelMonthTotal(ch,mm.year,mm.month);});
  var subMap={};
  calSubs.forEach(function(fx){
   fxOccurrences(fx,mm.year+'-'+String(mm.month).padStart(2,'0')+'-01',
@@ -4260,19 +4291,28 @@ function calMonthHTML(mm,ctx,preview){
   var sum=entries.reduce(function(s,e){return s+(+e.t.amount||0);},0);
   cum+=sum;
   var dow=(startDow+day-1)%7;
-  var amt=entries.length?'<span class="amt num'+(sum<0?' neg':(budget>0&&cum>budget?' over':''))+'">'+fmtCompact(sum)+'</span>':'';
+  /* channel calendar is a payment schedule: the cell shows which
+     channel is due that day and how much, not the day's spending
+     (two amounts in one cell only confused); spending stays on
+     the budget calendar and in the day sheet */
+  var amt=(!isChan&&entries.length)?'<span class="amt num'+(sum<0?' neg':(budget>0&&cum>budget?' over':''))+'">'+fmtCompact(sum)+'</span>':'';
   var dueList=dueMap[day]||[],payMark='';
-  if(dueList.length===1)payMark='<span class="pay-mark" style="background:'+chanColor(dueList[0])+'">'+esc(chanAbbrev(dueList[0].name))+'</span>';
-  else if(dueList.length>1)payMark='<span class="pay-mark multi">'+dueList.map(function(ch){return '<span class="pay-dot" style="background:'+chanColor(ch)+'"></span>';}).join('')+'×'+dueList.length+'</span>';
+  if(dueList.length){
+   payMark=dueList.slice(0,2).map(function(ch){
+    return '<span class="pay-mark due" style="background:'+chanColor(ch)+'"><span class="due-nm">'+esc(chanAbbrev(ch.name))+'</span><span class="due-amt2 num">'+fmtCompact(dueTotals[ch.id]||0)+'</span></span>';
+   }).join('');
+   if(dueList.length>2)payMark+='<span class="pay-mark due-more multi">還有 '+(dueList.length-2)+' 個</span>';
+  }
   var subList=subMap[day]||[],subMark='';
   if(subList.length===1)subMark='<span class="pay-mark sub-mark">'+esc(chanAbbrev(subList[0].name))+'</span>';
   else if(subList.length>1)subMark='<span class="pay-mark sub-mark">固定×'+subList.length+'</span>';
-  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'"'+tab+' aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name;}).join('、'))+'繳款日':'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
+  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'"'+tab+' aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name+'繳款 '+fmt(dueTotals[ch.id]||0);}).join('、')):'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
  }
  var isCur=mm.year===now.getFullYear()&&mm.month===now.getMonth()+1;
- var note=hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款日'
+ var note=hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款＋金額'
+  :(isChan?'未設定繳款日'
   :(hasSub?'<span style="color:var(--danger);font-weight:750">●</span> 固定支出扣款'
-  :(isCur?'本月':''));
+  :(isCur?'本月':'')));
  return '<section class="cal-month '+(preview?('cal-preview cal-preview-'+preview):'cal-current')+'" data-y="'+mm.year+'" data-m="'+mm.month+'"'+(preview?' aria-hidden="true"':'')+'>'+
   '<div class="cal-head"><span class="cm num">'+mm.month+'月</span><span class="cy num">'+mm.year+'年</span>'+
   (note?'<span class="cnote">'+note+'</span>':'')+
@@ -4295,7 +4335,7 @@ function calendarHTML(){
  var prev={year:Math.floor((idx-1)/12),month:(idx-1)%12+1};
  var cur={year:ui.selYear,month:ui.selMonth};
  var next={year:Math.floor((idx+1)/12),month:(idx+1)%12+1};
- return '<div class="cal-scroll'+((hasPay||ctx.hasSub)?' chan':'')+'" id="cal-scroll">'+
+ return '<div class="cal-scroll'+((isChan||ctx.hasSub)?' chan':'')+'" id="cal-scroll">'+
   '<div class="cal-track">'+
   calMonthHTML(prev,ctx,'prev')+calMonthHTML(cur,ctx,null)+
   calMonthHTML(next,ctx,'next')+
@@ -4509,14 +4549,43 @@ function extraHTML(){
   var total=channelMonthTotal(ch,year,month);
   return '<div class="chan-row"><span class="avatar sm">'+styledIcon(ch.icon,21)+'</span><span><span class="chan-name">'+esc(ch.name)+'</span><div class="chan-cycle num">結帳週期 '+cycleLabel(ch)+(payDayLabel(ch)?' · '+payDayLabel(ch):'')+'</div></span><span class="chan-amt num'+(total<0?' neg':'')+'">'+fmt(total)+'</span></div>';
  }).join('');
- return '<div class="card extra-card"><div class="extra-head"><h2>各渠道支出</h2><button class="more" id="btn-manage-chan">管理渠道 ›</button></div>'+rows+'</div>';
+ /* this month's payments by date: 幾號、什麼渠道、要繳多少錢,
+    same 本期應繳 amount the calendar cell and day sheet show */
+ var lastDay=new Date(year,month,0).getDate();
+ var dues=data.channels.filter(function(ch){return !!ch.payDay;})
+  .map(function(ch){return{ch:ch,day:Math.min(ch.payDay,lastDay),
+   total:channelMonthTotal(ch,year,month)};})
+  .sort(function(a,b){return a.day-b.day;});
+ var dueCard;
+ if(dues.length){
+  var dueSum=dues.reduce(function(s,d){return s+d.total;},0);
+  dueCard='<div class="card extra-card" style="margin-bottom:14px">'+
+   '<div class="due-list-head"><h2>'+month+'月繳款</h2>'+
+   '<span class="due-total num">共 '+fmt(dueSum)+'</span></div>'+
+   dues.map(function(d){
+    return '<div class="chan-row"><span class="due-day-badge num">'+d.day+'號</span>'+
+     '<span><span class="chan-name">'+esc(d.ch.name)+'</span>'+
+     '<div class="chan-cycle num">結帳週期 '+cycleLabel(d.ch)+
+     (d.ch.payDay>lastDay?' · 每月'+d.ch.payDay+'號，本月落在'+lastDay+'號':'')+
+     '</div></span>'+
+     '<span class="chan-amt num'+(d.total<0?' neg':'')+'">'+fmt(d.total)+'</span></div>';
+   }).join('')+'</div>';
+ }else{
+  dueCard='<div class="card extra-card" style="margin-bottom:14px">'+
+   '<div class="due-list-head"><h2>'+month+'月繳款</h2></div>'+
+   '<p class="due-none">還沒設定繳款日。點下面「管理渠道」，幫信用卡設定每月幾號繳款，日曆和這裡就會顯示幾號是什麼渠道、要繳多少錢。</p></div>';
+ }
+ return dueCard+'<div class="card extra-card"><div class="extra-head"><h2>各渠道支出</h2><button class="more" id="btn-manage-chan">管理渠道 ›</button></div>'+rows+'</div>';
 }
 function voicePasteHTML(){
- if(!voicePasteHint)return '';
- return '<button class="card entry-card voice-paste" id="btn-voice-paste" aria-label="貼上語音記帳">'+
+ /* always available in the installed app (where the shortcut
+    lands) so the voice entry is one tap away even when iOS
+    strips the #voicepaste=1 mark; elsewhere only with the mark */
+ if(!voicePasteHint&&!(isIOSDevice()&&isStandaloneApp()))return '';
+ return '<button class="card entry-card voice-paste" id="btn-voice-paste" aria-label="語音記帳">'+
  '<span class="avatar">'+styledIcon('mic',30)+'</span>'+
- '<span class="entry-main"><span class="entry-name">貼上語音記帳</span>'+
- '<span class="entry-sub">捷徑說完後點這裡，解析成功直接記好，缺欄位才跳表單補</span></span>'+
+ '<span class="entry-main"><span class="entry-name">語音記帳</span>'+
+ '<span class="entry-sub">捷徑說完後點這裡，系統跳出「貼上」再點一次就直接存入（iOS 規定要這一下）</span></span>'+
  '<span class="entry-chev">'+icon('chev',24)+'</span></button>';
 }
 function homeHTML(){
@@ -4576,7 +4645,7 @@ function manageChanHTML(){
   '<span style="margin-left:auto;display:flex;gap:2px"><button class="pencil" data-edit-chan="'+esc(ch.id)+'" aria-label="編輯渠道" style="margin:0">'+icon('pencil',19)+'</button>'+
   (ch.id!=='cash'?'<button class="trash" data-del-chan="'+esc(ch.id)+'" aria-label="刪除渠道">'+icon('trash',19)+'</button>':'')+'</span></div>';
  }).join('');
- return '<p style="color:var(--text2);font-size:14px;margin:0 0 16px">每個渠道可設定自己的結帳週期與繳款日，交易依日期自動歸到對應月份；設定繳款日後，渠道頁日曆會標出每月繳費日期。</p>'+
+ return '<p style="color:var(--text2);font-size:14px;margin:0 0 16px">每個渠道可設定自己的結帳週期與繳款日，交易依日期自動歸到對應月份；設定繳款日後，渠道頁日曆會在那天顯示渠道名稱和應繳金額，下面也有本月繳款清單。</p>'+
  '<div class="grid cols2">'+cards+'</div>';
 }
 
@@ -4713,17 +4782,17 @@ function themeHTML(){
  '<div class="btn-row"><button class="btn primary" id="btn-demo-load">'+icon('sparkles',19)+'載入示範資料</button><button class="btn danger" id="btn-demo-reset">'+icon('trash',19)+'清除示範資料</button></div></section>'+
  reminderHTML()+
  '<section class="section"><h2>語音記帳</h2><p class="desc">用 iPhone 捷徑說一句話就記一筆，不用手打，AI 會幫你拆好欄位。</p><div class="panel">'+
- '<div class="voice-ver">AI 版（聽得懂人話，點貼上直接記錄）</div>'+
- '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App，App 會跳出「貼上語音記帳」視窗，點「<b>貼上</b>」就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。</p><ol class="steps">'+
+ '<div class="voice-ver">AI 版（聽得懂人話，點一下直接記錄）</div>'+
+ '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App，App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統再跳出「貼上」詢問時點允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。平常自己開 App 不會跳這個視窗。</p><ol class="steps">'+
  '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「記帳」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
  '<li>加入動作「<b>拷貝到剪貼簿</b>」，拷貝的內容選「使用模型」的「<b>回應</b>」。</li>'+
- '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/</b>」（用下面的按鈕複製貼上最準）。<b>後面不要接任何參數</b>：webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari），記帳內容走剪貼簿，不走網址。</li>'+
- '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App 會跳出「貼上語音記帳」視窗，點「<b>貼上</b>」（系統再跳出「貼上」詢問時點允許），就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。不想現在記就點「<b>稍後</b>」，之後點首頁的大按鈕「<b>貼上語音記帳</b>」也可以。</li></ol>'+
+ '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/#voicepaste=1</b>」（用下面的按鈕複製貼上最準）。webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari）；最後的 <b>#voicepaste=1</b> 是告訴 App「剛跑完捷徑」的記號，有這個記號才會自動跳語音視窗，平常開 App 不會跳。記帳內容走剪貼簿，不走網址，後面不要接其他參數。</li>'+
+ '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統跳出「貼上」詢問時再點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若沒跳視窗（iOS 把記號吃掉），點首頁大按鈕「<b>語音記帳</b>」一樣可以。不想現在記就點「<b>稍後</b>」。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
  '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試直接記帳（咖啡 120，可復原）</button></div>'+
- '<div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="btn-copy-webapp">'+icon('link',18)+'複製開啟網址 webapp://budget-app-zeno.vercel.app/</button></div>'+
+ '<div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="btn-copy-webapp">'+icon('link',18)+'複製開啟網址 webapp://budget-app-zeno.vercel.app/#voicepaste=1</button></div>'+
  '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用桌面 App 那一份。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的；上面的 webapp:// 網址開的就是桌面 App，帳會記在同一份。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。App 處理完會清掉剪貼簿裡的記帳內容，不會重複記錄。若跳出表單卻沒填，表單上方會寫實際收到什麼，照著檢查哪一步沒接好。</p></div></section>'+
  '<section class="section"><h2>關於</h2><p class="desc">你不理錢錢不理你 · 資料格式版本 <span class="num">v'+data.schemaVersion+'</span>，之後升級雲端同步或上架時，備份檔可直接搬移。</p></section>';
 }
@@ -5139,7 +5208,7 @@ function bind(){
  };
  var copyWebapp=document.getElementById('btn-copy-webapp');
  if(copyWebapp)copyWebapp.onclick=function(){
-  copyForShortcut('webapp://budget-app-zeno.vercel.app/',
+  copyForShortcut('webapp://budget-app-zeno.vercel.app/#voicepaste=1',
    '開啟網址已複製，貼到捷徑「開啟 URL」裡');
  };
 }
@@ -5815,7 +5884,7 @@ function openChannelSheet(chanId){
  '<div><div class="cycle-lbl">結束</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="f-eo">'+offsetOptions(ch?ch.endOffset:0)+'</select><select id="f-ed">'+dayOptions(ch?ch.endDay:31)+'</select></div></div>'+
  '</div></div>'+
  '<div class="field"><label>繳款日（信用卡繳費日）</label><select id="f-payday" aria-label="繳款日">'+payDayOptions(ch?ch.payDay:null)+'</select>'+
- '<p style="color:var(--text3);font-size:12.5px;margin:7px 0 0">設定後，支付渠道頁日曆會在每月這天標出繳費提醒；天數不足的月份標在最後一天。現金可選「不設定」。</p></div>'+
+ '<p style="color:var(--text3);font-size:12.5px;margin:7px 0 0">設定後，支付渠道頁日曆會在每月這天顯示這個渠道和應繳金額；天數不足的月份標在最後一天。現金可選「不設定」。</p></div>'+
  '<div class="field"><label>圖示</label>'+iconPickerHTML(CHAN_ICONS,state.icon)+'</div>'+
  sheetButtons('儲存'),
  function(ov){
@@ -6135,6 +6204,9 @@ function parseShortcutParams(rawOverride){
  var raw=(rawOverride!=null)?String(rawOverride)
   :((location.search||'').replace(/^\?/,'')+'&'+
    (location.hash||'').replace(/^#/,''));
+ /* the shortcut mark is not an entry: without this, a bare
+    #voicepaste=1 reads as spoken text and opens the form */
+ raw=raw.replace(/(^|&)voicepaste(=1)?(?=&|$)/gi,'$1');
  var dec=function(t){try{return decodeURIComponent(t.replace(/\+/g,' '));}catch(e){return t;}};
  raw=dec(raw);
  /* the shortcut URL-encodes the model output as one blob, so the
@@ -6252,7 +6324,7 @@ function handleVoiceParams(rawOverride,source){
   if(!parsed.item&&parsed.amount==null){
    notes.push('捷徑有開啟 App，但沒收到品項和金額'+((q._raw&&q._raw!=='ai=1')
      ?'（實際收到的是「'+q._raw+'」）':'（「使用模型」那步好像沒有回傳內容）')
-     +'。檢查捷徑順序：聽寫→使用模型→拷貝到剪貼簿（回應）→開啟 URL webapp://budget-app-zeno.vercel.app/，不要漏掉拷貝那步。也可以先手動補上。');
+     +'。檢查捷徑順序：聽寫→使用模型→拷貝到剪貼簿（回應）→開啟 URL webapp://budget-app-zeno.vercel.app/#voicepaste=1，不要漏掉拷貝那步。也可以先手動補上。');
   }else{
    var missing=[];
    if(!itemOk)missing.push('品項');
@@ -6298,19 +6370,37 @@ function handleVoiceParams(rawOverride,source){
  return true;
 }
 /* ============ voice clipboard intake ============
-   webapp:// opens the home-screen app but iOS drops any URL
+   webapp:// opens the home-screen app but iOS drops the entry
    parameters, so the shortcut copies the model response to the
-   clipboard instead and opens webapp://budget-app-zeno.vercel.app/
-   bare. On open / return to foreground we try to read the
-   clipboard; iOS normally refuses without a user gesture, so the
-   installed app pops a 貼上語音記帳 window and the tap on 貼上 (plus
-   the system paste prompt) provides the gesture: a complete parse
-   records immediately with a 復原 toast, an incomplete one opens
-   the form to fill in. Dismissing the window keeps it away until
-   the app leaves and returns, with the home button as fallback.
-   Handled content is cleared from the clipboard and remembered
-   for the session, so the same entry never pops twice. Unrelated
-   clipboard content is never touched. */
+   clipboard instead and opens
+   webapp://budget-app-zeno.vercel.app/#voicepaste=1. The fragment
+   is only a mark saying "the shortcut just ran": when it survives
+   the open, the paste window pops by itself; when iOS strips it
+   (or the app was already running), the home 語音記帳 button is
+   the same one tap. A normal open / return to foreground has no
+   mark and never pops anything (v36 popped on every open because
+   the silent clipboard read is always refused on iOS, which read
+   as "the voice window appears every time I open the app").
+   iOS also forces its own system 貼上 confirmation after our
+   button tap — a web app cannot read the clipboard without that
+   tap, so the button is named 讀取並存入 to avoid two 貼上 in a
+   row, and the copy says the system tap is coming. A complete
+   parse records immediately with a 復原 toast, an incomplete
+   one opens the form. Handled content is cleared from the
+   clipboard and remembered for the session, so the same entry
+   never records twice. Unrelated clipboard content is untouched. */
+function voiceSignal(){
+ return /[?&]voicepaste=1/.test(location.search)||
+  /(^|[#&])voicepaste(=1)?($|&)/.test(location.hash);
+}
+function clearVoiceSignal(){
+ if(!voiceSignal())return;
+ try{
+  var q=location.search.replace(/([?&])voicepaste=1&?/,'$1')
+   .replace(/[?&]$/,'');
+  history.replaceState(null,'',location.pathname+q);
+ }catch(e){}
+}
 function isIOSDevice(){
  return /iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -6335,28 +6425,30 @@ function voicePasteModalOpen(){
  var r=document.getElementById('overlay-root');
  return !!(r&&r.querySelector('[data-voice-paste="1"]'));
 }
-/* the paste window: shown once per foreground session, only in the
-   installed app (where the shortcut lands) or with ?voicepaste=1
-   for testing, so Safari tabs and desktop never get blocked by it.
-   After another sheet closes it only pops when valid voice content
-   was actually seen waiting behind that sheet (fromPending), never
-   just because a silent read was refused behind a form. */
+/* the paste window: pops only for a fresh shortcut mark
+   (#voicepaste=1 / ?voicepaste=1), or when valid voice content was
+   actually seen waiting behind another sheet (fromPending).
+   Never on a plain open or return to foreground. The mark is
+   cleared as the window shows, so reopening the app afterwards
+   does not pop it again. */
 function maybeShowVoicePasteModal(fromPending){
- if(voicePasteModalOpen()){voicePasteDismissed=true;return;}
- if(voicePasteDismissed||overlayOpen()||document.hidden)return;
- if(fromPending&&!voicePastePending)return;
- if(!/[?&]voicepaste=1/.test(location.search)&&
-    !(isIOSDevice()&&isStandaloneApp()))return;
+ if(voicePasteModalOpen()){voicePasteDismissed=true;clearVoiceSignal();return;}
+ if(overlayOpen()||document.hidden)return;
+ var sig=voiceSignal();
+ if(fromPending&&!voicePastePending&&!sig)return;
+ if(!sig&&!fromPending)return;
+ if(voicePasteDismissed&&!sig&&!fromPending)return;
  voicePasteDismissed=true;
  voicePastePending=false;
+ clearVoiceSignal();
  openSheet('<div class="vp-head"><div class="vp-art">'+icon('mic',30)+'</div>'+
-  '<h3>貼上語音記帳</h3>'+
-  '<p class="sub">剛用捷徑說完？點「貼上」就直接存入，存好會跳出「已記錄」提示，記錯可以復原。</p></div>'+
+  '<h3>語音記帳</h3>'+
+  '<p class="sub">剛用捷徑說完？點「讀取並存入」，系統會跳出「貼上」詢問，再點一次允許就直接存入，記錯可以復原。系統那一下是 iOS 安全規定，網頁 App 不能跳過。</p></div>'+
   '<div class="vp-error" id="vp-error" role="alert"></div>'+
   '<div class="btn-row vp-actions">'+
   '<button type="button" class="btn ghost" id="vp-later">稍後</button>'+
-  '<button type="button" class="btn primary vp-paste" id="vp-paste">貼上</button></div>'+
-  '<p class="vp-note">系統若跳出「貼上」詢問，再點一次允許。不是語音記帳就點「稍後」，之後點首頁大按鈕也可以。</p>',
+  '<button type="button" class="btn primary vp-paste" id="vp-paste">讀取並存入</button></div>'+
+  '<p class="vp-note">不想現在記就點「稍後」，之後點首頁「語音記帳」大按鈕也可以。</p>',
  function(ov){
   ov.dataset.voicePaste='1';
   ov.querySelector('#vp-later').onclick=function(){closeOverlay();};
@@ -6369,7 +6461,7 @@ function setVoicePasteError(ov,msg){
  var err=ov.querySelector('#vp-error');
  if(err){err.textContent=msg;err.classList.add('show');}
  var btn=ov.querySelector('#vp-paste');
- if(btn){btn.disabled=false;btn.textContent='貼上';}
+ if(btn){btn.disabled=false;btn.textContent='讀取並存入';}
 }
 function looksLikeVoiceParams(text){
  if(!text||text.length>600)return false;
@@ -6399,7 +6491,7 @@ function handleClipboardText(text,manual,ov){
  var raw=String(text||'').trim();
  if(!looksLikeVoiceParams(raw)){
   voicePastePending=false;
-  if(ov)setVoicePasteError(ov,'剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點「貼上」。');
+  if(ov)setVoicePasteError(ov,'剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點「讀取並存入」。');
   else{
    if(manual)toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
    setVoicePasteHint(false);
@@ -6442,9 +6534,11 @@ function handleClipboardText(text,manual,ov){
 }
 function checkClipboardVoice(manual,ov,force,fromPending){
  if(!manual){
-  /* automatic checks only where the shortcut flow lives, so
-     desktop browsers never get a clipboard permission prompt */
-  if(!isIOSDevice()&&!/[?&]voicepaste=1/.test(location.search))return;
+  /* automatic checks only for a fresh shortcut mark, or content
+     already seen waiting behind a sheet. A plain open / return
+     to foreground must not read the clipboard or pop anything. */
+  if(!voiceSignal()&&!(fromPending&&voicePastePending))return;
+  if(voiceSignal())voicePasteDismissed=false; /* new shortcut run */
   if(document.hidden)return;
   var now=Date.now();
   if(!force&&now-lastClipCheck<700)return;
@@ -6460,27 +6554,25 @@ function checkClipboardVoice(manual,ov,force,fromPending){
  clipCheckBusy=true;
  if(ov){
   var btn=ov.querySelector('#vp-paste');
-  if(btn){btn.disabled=true;btn.textContent='貼上中…';}
+  if(btn){btn.disabled=true;btn.textContent='讀取中…';}
  }
  navigator.clipboard.readText().then(function(text){
   clipCheckBusy=false;
   handleClipboardText(text,manual,ov);
  },function(){
   clipCheckBusy=false;
-  if(ov)setVoicePasteError(ov,'沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑再點「貼上」。');
+  if(ov)setVoicePasteError(ov,'沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑再點「讀取並存入」。');
   else if(manual)toast('沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑');
   setVoicePasteHint(true);
-  /* silent read refused on open / return: pop the paste window
-     so the one tap left is right there, not on the home screen */
+  /* silent read refused for a shortcut-marked open: pop the
+     paste window so the one tap left is right there */
   if(!manual)maybeShowVoicePasteModal(fromPending);
  });
 }
 document.addEventListener('visibilitychange',function(){
  if(document.hidden){
-  /* next return may pop the paste window again, unless it is
-     still open waiting for the tap */
   if(!voicePasteModalOpen())voicePasteDismissed=false;
- }else checkClipboardVoice(false);
+ }else checkClipboardVoice(false); /* no-op without a shortcut mark */
 });
 window.addEventListener('focus',function(){checkClipboardVoice(false);});
 window.addEventListener('pageshow',function(e){
@@ -6493,7 +6585,7 @@ window.addEventListener('pageshow',function(e){
  var root=document.getElementById('overlay-root');
  if(!root||!window.MutationObserver)return;
  new MutationObserver(function(){
-  if(!overlayOpen()&&voicePasteHint&&!document.hidden)
+  if(!overlayOpen()&&voicePastePending&&!document.hidden)
    setTimeout(function(){checkClipboardVoice(false,null,true,true);},80);
  }).observe(root,{childList:true});
 })();
