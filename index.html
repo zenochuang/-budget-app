@@ -405,6 +405,10 @@ button.hbar-row:active{background:rgba(255,255,255,.04)}
 .scope-toggle button span{display:block;font-size:11.5px;color:var(--text3);margin-top:1px}
 .scope-toggle button.on{border-color:var(--accent);color:var(--accent2);background:var(--accent-dim)}
 .scope-toggle button.on span{color:var(--text2)}
+/* scope choice is the action itself: two equal buttons, no confirm */
+.scope-actions{margin-top:6px}
+.scope-actions button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:54px;padding:12px 8px;font-size:16px;font-weight:800;color:var(--text);white-space:nowrap}
+.scope-actions button:active{border-color:var(--accent);color:var(--accent2);background:var(--accent-dim)}
 /* ===== pack preview: porcelain ===== */
 .pp-porcelain{background:radial-gradient(120px 70px at 80% -10%,rgba(13,148,136,.22),transparent),#f7f9f9;color:#12312d;border:1px solid rgba(15,60,55,.14)}
 .pp-porcelain .pp-big{color:#0b2b27}
@@ -3046,6 +3050,21 @@ html[data-pack="pop"]{--logo-bg:#ff0034}
 .logo .mark svg.logo-svg{width:100%;height:100%;display:block}
 .logo .mark svg.logo-svg .logo-bg{fill:var(--logo-bg,#0e5a63);transition:fill .35s ease}
 @media (prefers-reduced-motion:reduce){.logo .mark svg.logo-svg .logo-bg{transition:none}}
+/* vivid settings (rail foot): same mono -> glossy full-colour 3D pop
+   as budget / channel; in rail form it pops out toward the content */
+html[data-pack="vivid"] .tab-settings .tab-ic-wrap .ic-3d{width:38px;height:38px;margin:-19px 0 0 -19px;transform:translateY(4px) scale(.8);transition:opacity .18s ease,transform .38s cubic-bezier(.3,1.35,.4,1)}
+html[data-pack="vivid"] .tab-settings.on .ic-mono{opacity:0;transform:translateY(5px) scale(.66)}
+html[data-pack="vivid"] .tab-settings.on .tab-ic-wrap .ic-3d{opacity:1;transform:translateY(-10px) scale(1)}
+html[data-pack="vivid"] #tab-settings.on .tab-lbl{color:#d97706;font-weight:850}
+html.duo-rail[data-pack="vivid"] .tab-settings .tab-ic-wrap .ic-3d{transform:translateY(4px) scale(.8)}
+html.duo-rail[data-pack="vivid"] .tab-settings.on .tab-ic-wrap .ic-3d{transform:translateX(-8px) scale(1)}
+/* header settings button (inner portrait) pops the same way */
+html[data-pack="vivid"] #btn-theme .tab-ic-wrap{width:34px;height:30px}
+html[data-pack="vivid"] #btn-theme .ic-mono{color:#b3a99c}
+html[data-pack="vivid"] #btn-theme .tab-ic-wrap .ic-3d{width:34px;height:34px;margin:-17px 0 0 -17px;transform:translateY(4px) scale(.8);transition:opacity .18s ease,transform .38s cubic-bezier(.3,1.35,.4,1)}
+html[data-pack="vivid"] #btn-theme.on .ic-mono{opacity:0;transform:translateY(5px) scale(.66)}
+html[data-pack="vivid"] #btn-theme.on .tab-ic-wrap .ic-3d{opacity:1;transform:translateY(-7px) scale(1.05)}
+@media (prefers-reduced-motion:reduce){html[data-pack="vivid"] .tab-settings .tab-ic-wrap .ic-3d,html[data-pack="vivid"] #btn-theme .tab-ic-wrap .ic-3d{transition:none}}
 </style>
 </head>
 <body>
@@ -3760,7 +3779,7 @@ function renderTop(){
  if(v.type==='home'){
   tb.innerHTML=
   '<div class="top-row"><div class="logo"><span class="mark">'+logoMarkHTML()+'</span><span>Save <em>Money</em></span></div>'+
-  '<button class="icon-btn" id="btn-theme" aria-label="主題包與設定">'+icon('paletteUI',22)+'</button></div>';
+  '<button class="icon-btn" id="btn-theme" aria-label="主題包與設定">'+((data.pack||'glass')==='vivid'?vividTabIcon('palette'):icon('paletteUI',22))+'</button></div>';
   document.getElementById('btn-theme').onclick=function(){ui.prevView=ui.view;ui.view={type:'theme'};render();window.scrollTo(0,0);};
   return;
  }
@@ -3778,7 +3797,7 @@ function renderTop(){
  else if(v.type==='fixed'||v.type==='subs'){title='固定支出';
   extra='<button class="icon-btn" id="btn-add-fx" style="margin-left:auto" aria-label="新增固定支出">'+icon('plus',22)+'</button>';}
  else if(v.type==='theme'){title='主題包與設定';
-  extra='<button class="icon-btn on" id="btn-theme" style="margin-left:auto" aria-label="主題包與設定（目前頁面）" aria-current="page">'+icon('paletteUI',22)+'</button>';}
+  extra='<button class="icon-btn on" id="btn-theme" style="margin-left:auto" aria-label="主題包與設定（目前頁面）" aria-current="page">'+((data.pack||'glass')==='vivid'?vividTabIcon('palette'):icon('paletteUI',22))+'</button>';}
  tb.innerHTML='<div class="back-row top-back"><button class="back-btn" id="btn-back">'+icon('back',20)+'返回</button>'+
  '<span class="page-title">'+esc(title)+'</span>'+extra+'</div>';
 }
@@ -3816,6 +3835,27 @@ function vividTabIcon(name){
    +'<circle cx="22.5" cy="32.5" r="2.3" fill="#f2a0bb"/><circle cx="31" cy="32.5" r="2.3" fill="#e8d7de"/>'
    +'<ellipse cx="16" cy="13" rx="9" ry="3.6" fill="#ffffff" opacity=".38" transform="rotate(-16 16 13)"/></svg>';
   return '<span class="tab-ic-wrap" aria-hidden="true">'+mono+solid+'</span>';
+ }
+ if(name==='palette'){
+  var mono3='<svg class="ic-mono" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">'
+   +'<circle cx="12" cy="12" r="8.6" fill="currentColor"/>'
+   +'<circle cx="8.2" cy="9.8" r="1.35" fill="#ffffff"/><circle cx="12" cy="7.6" r="1.35" fill="#ffffff"/>'
+   +'<circle cx="15.8" cy="9.8" r="1.35" fill="#ffffff"/><circle cx="8.6" cy="13.6" r="1.35" fill="#ffffff"/>'
+   +'<circle cx="14.8" cy="15.4" r="1.7" fill="#ffffff"/></svg>';
+  var solid3='<svg class="ic-3d" viewBox="0 0 48 48" aria-hidden="true">'
+   +'<defs><linearGradient id="vt-pal-face" x1="0" y1="0" x2="0" y2="1">'
+   +'<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe9d2"/></linearGradient></defs>'
+   +'<circle cx="27.5" cy="27.5" r="17" fill="#c46a24"/>'
+   +'<circle cx="24" cy="24" r="17" fill="url(#vt-pal-face)" stroke="rgba(184,92,30,.30)" stroke-width="1.2"/>'
+   +'<circle cx="16.5" cy="17" r="3.4" fill="#f2608c"/><circle cx="24" cy="14.5" r="3.4" fill="#8b6ff0"/>'
+   +'<circle cx="31.5" cy="17" r="3.4" fill="#2bb3a3"/><circle cx="16.8" cy="24.5" r="3.4" fill="#f5b942"/>'
+   +'<circle cx="31" cy="25" r="3.4" fill="#4a90e2"/>'
+   +'<circle cx="15.4" cy="15.8" r="1" fill="#ffffff" opacity=".55"/><circle cx="22.9" cy="13.3" r="1" fill="#ffffff" opacity=".55"/>'
+   +'<circle cx="30.4" cy="15.8" r="1" fill="#ffffff" opacity=".55"/><circle cx="15.7" cy="23.3" r="1" fill="#ffffff" opacity=".55"/>'
+   +'<circle cx="29.9" cy="23.8" r="1" fill="#ffffff" opacity=".55"/>'
+   +'<circle cx="24" cy="31.5" r="3.1" fill="#f3e2c8" stroke="rgba(184,92,30,.35)" stroke-width="1"/>'
+   +'<ellipse cx="17" cy="12.5" rx="9" ry="3.6" fill="#ffffff" opacity=".38" transform="rotate(-16 17 12.5)"/></svg>';
+  return '<span class="tab-ic-wrap" aria-hidden="true">'+mono3+solid3+'</span>';
  }
  var mono2='<svg class="ic-mono" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">'
   +'<rect x="2.8" y="5.5" width="18.4" height="13" rx="3.2" fill="currentColor"/>'
@@ -3875,7 +3915,8 @@ function renderTabbar(){
  }
  var act=activeTab();
  var isManage=v.type==='manageChan'||act==='channel';
- var plusMode=isManage?'chan':'add';
+ var isFixed=v.type==='fixed'||v.type==='subs';
+ var plusMode=isManage?'chan':(isFixed?'fixed':'add');
  var bar=root.querySelector('.tabbar');
  if(bar&&bar.dataset.pack!==(data.pack||'glass')){root.innerHTML='';bar=null;}
  if(!bar){
@@ -3884,7 +3925,7 @@ function renderTabbar(){
   '<button class="tab-btn" id="tab-budget" aria-label="預算月份">'+tabIcon('calendar',25,true)+'<span class="tab-lbl">預算</span></button>'+
   '<button class="tab-plus" id="tab-plus" data-mode=""></button>'+
   '<button class="tab-btn" id="tab-channel" aria-label="支付渠道">'+tabIcon('card',25,true)+'<span class="tab-lbl">渠道</span></button>'+
-  '<button class="tab-settings" id="tab-settings" aria-label="主題包與設定">'+icon('paletteUI',24)+'<span class="tab-lbl">設定</span></button></div>';
+  '<button class="tab-settings" id="tab-settings" aria-label="主題包與設定">'+((data.pack||'glass')==='vivid'?vividTabIcon('palette'):icon('paletteUI',24))+'<span class="tab-lbl">設定</span></button></div>';
   document.getElementById('tab-budget').onclick=function(){
    if(ui.tab==='budget'&&ui.view.type==='home')return;
    ui._slide=ui.tab==='channel'?'l':null;
@@ -3896,7 +3937,7 @@ function renderTabbar(){
    ui.tab='channel';ui.view={type:'home'};render();window.scrollTo(0,0);
   };
   document.getElementById('tab-plus').onclick=function(){
-   if(this.dataset.mode==='chan')openChannelSheet(null);else quickAdd();
+   if(this.dataset.mode==='chan')openChannelSheet(null);else if(this.dataset.mode==='fixed')openFixedSheet(null,false);else quickAdd();
   };
   document.getElementById('tab-settings').onclick=function(){
    if(ui.view.type==='theme')return;
@@ -3910,9 +3951,9 @@ function renderTabbar(){
  if(plus.dataset.mode!==plusMode){
   var first=!plus.dataset.mode;
   plus.dataset.mode=plusMode;
-  plus.innerHTML=isManage?tabIcon('card',26)+'<span class="plus-badge">'+tabIcon('plus',13)+'</span>':tabIcon('plus',29);
-  plus.setAttribute('aria-label',isManage?'新增支付渠道':'快速新增消費支出');
-  if(isManage)plus.setAttribute('title','新增支付渠道');else plus.removeAttribute('title');
+  plus.innerHTML=isManage?tabIcon('card',26)+'<span class="plus-badge">'+tabIcon('plus',13)+'</span>':(isFixed?icon('repeat',25)+'<span class="plus-badge">'+tabIcon('plus',13)+'</span>':tabIcon('plus',29));
+  plus.setAttribute('aria-label',isManage?'新增支付渠道':(isFixed?'新增固定支出':'快速新增消費支出'));
+  if(isManage||isFixed)plus.setAttribute('title',isManage?'新增支付渠道':'新增固定支出');else plus.removeAttribute('title');
   /* vivid/pop/porcelain: the plus never animates on tab switch — icon swaps in place */
   if(!first&&data.pack!=='vivid'&&data.pack!=='pop'&&data.pack!=='porcelain'){
    plus.classList.remove('morph');void plus.offsetWidth;plus.classList.add('morph');
@@ -5514,32 +5555,33 @@ function endYearFlow(){
  });
 }
 /* ============ sheets ============ */
-function scopeToggleHTML(monthLabel,syncLabel){
- return '<div class="field"><label>套用範圍</label><div class="scope-toggle" id="scope-toggle" role="group" aria-label="套用範圍">'+
- '<button type="button" data-scope="month" class="on"><b>只改本月</b><span>'+monthLabel+'</span></button>'+
- '<button type="button" data-scope="sync"><b>當月含以後</b><span>'+syncLabel+'</span></button></div></div>';
+/* tapping a scope button applies it right away (no confirm step);
+   'sync' covers the current month and every month after it */
+function scopeButtonsHTML(){
+ return '<div class="btn-row scope-toggle scope-actions" role="group" aria-label="套用範圍">'+
+ '<button type="button" data-scope-act="month">只改本月</button>'+
+ '<button type="button" data-scope-act="sync">改當月以後</button></div>';
 }
-function bindScopeToggle(ov,state){
- state.scope='month';
- ov.querySelectorAll('[data-scope]').forEach(function(b){b.onclick=function(){
-  state.scope=b.dataset.scope;
-  ov.querySelectorAll('[data-scope]').forEach(function(x){x.classList.toggle('on',x===b);});
+function bindScopeButtons(ov,onScope){
+ ov.querySelectorAll('[data-scope-act]').forEach(function(b){b.onclick=function(){
+  if(b.disabled)return;
+  ov.querySelectorAll('[data-scope-act]').forEach(function(x){x.disabled=true;});
+  setTimeout(function(){ov.querySelectorAll('[data-scope-act]').forEach(function(x){x.disabled=false;});},600);
+  onScope(b.dataset.scopeAct);
  };});
 }
 function openBudgetSheet(year,month){
  var y=getYear(year);if(!y)return;
  month=month||ui.selMonth;
  var mo=getMonth(year,month),cur=monthBudget(y,mo);
- var state={scope:'month'};
  openSheet('<h3>編輯每月預算</h3><p class="sub num">'+year+'年'+month+'月目前總預算 '+fmt(cur)+'</p>'+
  '<div class="field"><label>每月預算（TWD）</label><input type="number" id="f-budget" inputmode="decimal" value="'+cur+'"></div>'+
- scopeToggleHTML('只改 '+year+'年'+month+'月','改 '+year+'年'+month+'月起含以後，不動舊紀錄')+sheetButtons('確認'),
+ scopeButtonsHTML(),
  function(ov){
-  bindScopeToggle(ov,state);
-  bindSheetButtons(ov,function(){
+  bindScopeButtons(ov,function(scope){
    var val=parseFloat(ov.querySelector('#f-budget').value);
    if(isNaN(val)||val<0){toast('請輸入正確金額');return;}
-   if(state.scope==='sync'){
+   if(scope==='sync'){
     var n=0;
     data.years.forEach(function(yy){if(yy.year<year)return;yy.months.forEach(function(m){
      if(yy.year===year&&m.month<month)return;m.budget=val;n++;});});
@@ -5553,7 +5595,7 @@ function openBudgetSheet(year,month){
 function openCategorySheet(year,month,catId){
  var mo=getMonth(year,month);var cat=catId?mo.categories.find(function(c){return c.id===catId;}):null;
  if(cat&&cat.isFixed){ui.view={type:'fixed',year:year,month:month,from:'detail'};render();window.scrollTo(0,0);return;}
- var state={icon:cat?cat.icon:'money',scope:'month'};
+ var state={icon:cat?cat.icon:'money'};
  var isFree=cat&&cat.isFree;
  openSheet('<h3>'+(cat?'編輯支項':'新增支項')+'</h3><p class="sub num">'+year+' 年 '+month+' 月</p>'+
  '<div class="icon-preview"><span class="avatar" id="icon-preview">'+styledIcon(state.icon,30)+'</span><span style="color:var(--text2);font-size:14px">選一個圖示<br><span style="color:var(--text3);font-size:12.5px">可在主題設定換圖示風格，共 32 種</span></span></div>'+
@@ -5561,17 +5603,15 @@ function openCategorySheet(year,month,catId){
  (isFree?'<p style="color:var(--text2);font-size:14px;margin:0 0 16px">閒錢額度自動計算：月總預算減去其他支項額度，不用手動設定。</p>'
  :'<div class="field" id="fw-amount"><label>預算金額（TWD）</label><input type="number" id="f-amount" inputmode="decimal" min="0" placeholder="0" value="'+(cat?cat.budget:'')+'"><div class="err">預算金額不能是負數</div></div>')+
  '<div class="field"><label>圖示</label>'+iconPickerHTML(CAT_ICONS,state.icon)+'</div>'+
- (cat?'':scopeToggleHTML('只新增在 '+year+'年'+month+'月','加到 '+year+'年'+month+'月起含以後，不動舊紀錄'))+
  (cat&&!isFree?'<button class="btn danger" id="f-delete" style="width:100%;margin-bottom:12px">'+icon('trash',18)+'刪除這個支項</button>':'')+
- sheetButtons(cat?'儲存':'確認新增'),
+ (cat?sheetButtons('儲存'):scopeButtonsHTML()),
  function(ov){
    bindIconPicker(ov,state);
-   if(!cat)bindScopeToggle(ov,state);
    var del=ov.querySelector('#f-delete');
    if(del)del.onclick=function(){confirmModal('刪除「'+cat.name+'」？','這個支項與裡面的交易都會被刪除，無法復原。','刪除',true,function(){
      mo.categories=mo.categories.filter(function(c){return c.id!==cat.id;});save();render();toast('已刪除支項');
    });};
-   bindSheetButtons(ov,function(){
+   function submit(scope){
      var name=ov.querySelector('#f-name').value.trim();
      if(!name){ov.querySelector('#fw-name').classList.add('invalid');ov.querySelector('#f-name').focus();return;}
      var dup=mo.categories.some(function(c){return c.name===name&&(!cat||c.id!==cat.id);});
@@ -5580,7 +5620,7 @@ function openCategorySheet(year,month,catId){
      if(!isFree&&(isNaN(amt)||amt<0)){ov.querySelector('#fw-amount').classList.add('invalid');ov.querySelector('#f-amount').focus();return;}
      var addedMonths=0;
      if(cat){cat.name=name;cat.icon=state.icon;if(!isFree)cat.budget=amt;}
-     else if(state.scope==='sync'){
+     else if(scope==='sync'){
        data.years.forEach(function(yy){if(yy.year<year)return;yy.months.forEach(function(m){
          if(yy.year===year&&m.month<month)return;
          if(!m.categories.some(function(c){return c.name===name;})){
@@ -5592,8 +5632,9 @@ function openCategorySheet(year,month,catId){
      save();closeOverlay();render();
      var yObj=getYear(year),free=mo.categories.find(function(c){return c.isFree;});
      if(free&&catBudget(yObj,mo,free)<0)toast('注意：支項總額已超過月預算，閒錢變成負數');
-     else toast(cat?'支項已更新':(state.scope==='sync'?'已新增「'+name+'」到當月含以後 '+addedMonths+' 個月份（舊月份不動）':'已新增支項「'+name+'」（只在本月）'));
-   });
+     else toast(cat?'支項已更新':(scope==='sync'?'已新增「'+name+'」到當月以後 '+addedMonths+' 個月份（舊月份不動）':'已新增支項「'+name+'」（只在本月）'));
+   }
+   if(cat)bindSheetButtons(ov,function(){submit('month');});else bindScopeButtons(ov,submit);
  });
 }
 function defaultTxDate(year,month){
