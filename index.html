@@ -3303,6 +3303,29 @@ html.duo-rail[data-pack="porcelain"] .tabbar.notch-solid .tab-notch-under{
  opacity:1;transition:none;
  filter:drop-shadow(-10px 0 22px rgba(35,39,43,.16))}
 html.duo-rail[data-pack="porcelain"] .tab-notch-under path{fill:rgba(255,255,255,.72)}
+
+/* ===== v46: 霧白 Duo rail — no grey block behind the dot =====
+   v45 fixed the bottom bar, but the rail still dragged a grey chunk
+   behind the dot: the rail is full-height, so the frosted layer
+   (backdrop blur + clip-path swapped every frame) could not keep up
+   on iOS and the .72 underlay showed through grey over the tinted
+   base, while the underlay's leftward drop-shadow (and the tabbar's
+   rectangular box-shadow) painted grey into the valley itself.
+   Rail form now paints with ONE layer only: the SVG outline path at
+   .84 white — the same effective colour the two layers made at rest
+   over the base — updated in the same frame as the dot, with no
+   backdrop-filter, no clip-path and no shadow anywhere, so the
+   valley interior is exactly the page background and nothing can
+   trail the dot. The bottom bar keeps its frosted two-layer look. */
+html.duo-rail[data-pack="porcelain"] .tabbar{box-shadow:none}
+html.duo-rail[data-pack="porcelain"] .tab-notch,
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-anim .tab-notch{
+ display:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under,
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-solid .tab-notch-under{
+ opacity:1;transition:none;filter:none}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under path{
+ fill:rgba(255,255,255,.84)}
 </style>
 </head>
 <body>
@@ -4343,7 +4366,8 @@ function placeNotch(){
    bar._ny=cy;
    bar.style.setProperty('--notch-y',cy+'px');
    var d=notchOutlineRail(W,H,cy);
-   notchShape(fill,W,H,d);
+   /* rail paints from the SVG outline alone (v46): the frosted
+      clip-path layer stays hidden, so nothing lags the dot */
    line.setAttribute('viewBox','0 0 '+W+' '+H);
    line.querySelector('path').setAttribute('d',d);
    if(under){under.setAttribute('viewBox','0 0 '+W+' '+H);
