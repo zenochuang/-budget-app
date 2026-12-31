@@ -3269,6 +3269,40 @@ html.duo-rail[data-pack="vivid"] .tabbar:has(.on) .tab-btn:not(.on) .tab-ic-wrap
 html.duo-rail[data-pack="vivid"] .tabbar:has(.on) .tab-settings:not(.on) .tab-ic-wrap{
  transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){html[data-pack="vivid"] .tab-ic-wrap{transition:none}}
+
+/* ===== v45: 霧白 menu — no white block behind the dot while switching =====
+   The glide used to swap the frosted fill to near-opaque white
+   (.notch-anim) and show a solid white underlay (.notch-solid) that
+   faded out after arrival, so a white chunk travelled with the dot
+   and vanished at its stop; the per-frame mask-image swap could also
+   lag the dot and fill the valley behind it. Now the bar's look never
+   changes during a switch — only the valley and dot move: the SVG
+   outline underlay is always on at .72 white and the frosted layer
+   above it is .43 white (combined .84, the same as at rest), the
+   outline is cut with clip-path:path() updated in the same frame as
+   the dot (mask-image stays only as a no-clip-path fallback in JS),
+   and the drop shadow lives on the SVG outline so clipping the
+   frosted layer cannot eat it. */
+html[data-pack="porcelain"] .tab-notch,
+html[data-pack="porcelain"] .tabbar.notch-anim .tab-notch{
+ background:rgba(255,255,255,.43);filter:none;transition:none;
+ backdrop-filter:blur(30px) saturate(1.12);
+ -webkit-backdrop-filter:blur(30px) saturate(1.12)}
+html[data-pack="porcelain"] .tab-notch-under,
+html[data-pack="porcelain"] .tabbar.notch-solid .tab-notch-under{
+ opacity:1;transition:none;
+ filter:drop-shadow(0 14px 26px rgba(35,39,43,.20))}
+html[data-pack="porcelain"] .tab-notch-under path{fill:rgba(255,255,255,.72)}
+html.duo-rail[data-pack="porcelain"] .tab-notch,
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-anim .tab-notch{
+ background:rgba(255,255,255,.43);filter:none;transition:none;
+ backdrop-filter:blur(30px) saturate(1.12);
+ -webkit-backdrop-filter:blur(30px) saturate(1.12)}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under,
+html.duo-rail[data-pack="porcelain"] .tabbar.notch-solid .tab-notch-under{
+ opacity:1;transition:none;
+ filter:drop-shadow(-10px 0 22px rgba(35,39,43,.16))}
+html.duo-rail[data-pack="porcelain"] .tab-notch-under path{fill:rgba(255,255,255,.72)}
 </style>
 </head>
 <body>
@@ -4265,6 +4299,27 @@ function notchOutlineRail(W,H,cy){
  }
  return d+' Z';
 }
+/* Cut the frosted fill to the bar outline. clip-path:path() applies in
+   the same frame the dot moves; swapping a mask-image data URI every
+   frame could lag a frame behind the dot (or drop out on iOS), leaving
+   a white chunk filling the valley behind the dot until it stopped.
+   Mask stays only where clip-path:path() is unsupported. */
+var NOTCH_CLIP=!!(window.CSS&&CSS.supports&&
+ CSS.supports('clip-path','path("M0 0 L1 1")'));
+function notchShape(fill,W,H,d){
+ if(NOTCH_CLIP){
+  fill.style.clipPath='path("'+d+'")';
+  fill.style.webkitClipPath='path("'+d+'")';
+  fill.style.removeProperty('-webkit-mask-image');
+  fill.style.removeProperty('mask-image');
+ }else{
+  var mask='url("data:image/svg+xml,'+encodeURIComponent(
+   '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+
+   '" viewBox="0 0 '+W+' '+H+'"><path d="'+d+'" fill="#000"/></svg>')+'")';
+  fill.style.setProperty('-webkit-mask-image',mask);
+  fill.style.setProperty('mask-image',mask);
+ }
+}
 function placeNotch(){
  if(data.pack!=='pop'&&data.pack!=='vivid'&&data.pack!=='porcelain')return;
  var bar=document.querySelector('#tabbar-root .tabbar');if(!bar)return;
@@ -4279,53 +4334,33 @@ function placeNotch(){
  var y=(or.top+or.height/2-br.top+bar.scrollTop)+'px';
  if(data.pack==='porcelain'&&rail){
   /* vertical notch: valley + dot glide down the rail's left edge,
-     mirroring the bottom bar (same frosted-fill safeguards) */
+     mirroring the bottom bar; the bar's fill never changes mid-glide */
   var W=br.width,H=br.height,toY=parseFloat(y);
   var fill=bar.querySelector('.tab-notch'),line=bar.querySelector('.tab-notch-line');
   var under=bar.querySelector('.tab-notch-under');
   var draw=function(cy){
-   cy=Math.round(cy*2)/2; /* quantised: mask rasters repeat and stay cached */
+   cy=Math.round(cy*2)/2;
    bar._ny=cy;
    bar.style.setProperty('--notch-y',cy+'px');
    var d=notchOutlineRail(W,H,cy);
-   var mask='url("data:image/svg+xml,'+encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+
-    '" viewBox="0 0 '+W+' '+H+'"><path d="'+d+'" fill="#000"/></svg>')+'")';
-   fill.style.setProperty('-webkit-mask-image',mask);
-   fill.style.setProperty('mask-image',mask);
+   notchShape(fill,W,H,d);
    line.setAttribute('viewBox','0 0 '+W+' '+H);
    line.querySelector('path').setAttribute('d',d);
    if(under){under.setAttribute('viewBox','0 0 '+W+' '+H);
     under.querySelector('path').setAttribute('d',d);}
   };
-  var holdSolid=function(ms){
-   bar.classList.add('notch-solid');
-   bar._solidUntil=Date.now()+ms;
-   clearTimeout(bar._solidT);
-   bar._solidT=setTimeout(function(){
-    if(document.body.contains(bar)&&data.pack==='porcelain'&&!bar._nraf)
-     bar.classList.remove('notch-solid');
-   },ms);
-  };
   if(bar._nraf){cancelAnimationFrame(bar._nraf);bar._nraf=null;}
   var fresh=!bar.dataset.placed||bar._ph!==H||bar._ny==null;
   if(fresh||REDUCED||Math.abs(toY-bar._ny)<1){
-   bar.dataset.placed='1';bar._ph=H;bar.classList.remove('notch-anim');draw(toY);
-   if(fresh)holdSolid(1600);
-   else if(bar.classList.contains('notch-solid')&&(bar._solidUntil||0)-Date.now()>2500)
-    holdSolid(500);
+   bar.dataset.placed='1';bar._ph=H;draw(toY);
   }else{
-   bar._glides=(bar._glides||0)+1;
-   bar.classList.add('notch-anim');
-   holdSolid(60000);
    var fromY=bar._ny,start=performance.now(),dur=600;
    var frame=function(now){
     var t=Math.min(1,(now-start)/dur),u=t-1,c1=1.05;
     var f=1+(c1+1)*u*u*u+c1*u*u; /* easeOutBack: slight overshoot */
     draw(fromY+(toY-fromY)*f);
     if(t<1&&document.body.contains(bar)){bar._nraf=requestAnimationFrame(frame);return;}
-    draw(toY);bar._nraf=null;bar.classList.remove('notch-anim');
-    holdSolid(bar._glides<=3?1000:500);
+    draw(toY);bar._nraf=null;
    };
    bar._nraf=requestAnimationFrame(frame);
   }
@@ -4340,61 +4375,31 @@ function placeNotch(){
   var fill=bar.querySelector('.tab-notch'),line=bar.querySelector('.tab-notch-line');
   var under=bar.querySelector('.tab-notch-under');
   var draw=function(cx){
-   cx=Math.round(cx*2)/2; /* quantised: mask rasters repeat and stay cached */
+   cx=Math.round(cx*2)/2;
    bar._nx=cx;
    bar.style.setProperty('--notch-x',cx+'px');
    var d=notchOutline(W,H,cx);
-   var mask='url("data:image/svg+xml,'+encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+
-    '" viewBox="0 0 '+W+' '+H+'"><path d="'+d+'" fill="#000"/></svg>')+'")';
-   fill.style.setProperty('-webkit-mask-image',mask);
-   fill.style.setProperty('mask-image',mask);
+   notchShape(fill,W,H,d);
    line.setAttribute('viewBox','0 0 '+W+' '+H);
    line.querySelector('path').setAttribute('d',d);
    if(under){under.setAttribute('viewBox','0 0 '+W+' '+H);
     under.querySelector('path').setAttribute('d',d);}
   };
-  /* Solid hold: an unmasked near-opaque copy of the outline sits under the
-     frosted fill. Right after entering 霧白 the frosted layer (mask +
-     backdrop-filter) is cold on iOS and can drop out for the first few
-     switches, leaving the bar see-through; the underlay cannot drop out,
-     so the bar stays solid from the very first switch. It fades away
-     slowly once the frosted layer has had time to rasterise. */
-  var holdSolid=function(ms){
-   bar.classList.add('notch-solid');
-   bar._solidUntil=Date.now()+ms;
-   clearTimeout(bar._solidT);
-   bar._solidT=setTimeout(function(){
-    if(document.body.contains(bar)&&data.pack==='porcelain'&&!bar._nraf)
-     bar.classList.remove('notch-solid');
-   },ms);
-  };
+  /* The fill looks identical at rest and mid-glide (v45): no solid
+     white swap while switching, nothing fading out on arrival — only
+     the valley and dot move. */
   if(bar._nraf){cancelAnimationFrame(bar._nraf);bar._nraf=null;}
   var fresh=!bar.dataset.placed||bar._pw!==W||bar._nx==null;
   if(fresh||REDUCED||Math.abs(toX-bar._nx)<1){
-   bar.dataset.placed='1';bar._pw=W;bar.classList.remove('notch-anim');draw(toX);
-   /* pre-warm on entering the theme (or a width change): stay solid while
-      the backdrop layer rasterises at rest, then ease back to frosted */
-   if(fresh)holdSolid(1600);
-   else if(bar.classList.contains('notch-solid')&&(bar._solidUntil||0)-Date.now()>2500)
-    holdSolid(500); /* a glide was interrupted: do not stay solid */
+   bar.dataset.placed='1';bar._pw=W;draw(toX);
   }else{
-   /* near-opaque fill while gliding: iOS drops backdrop-filter when the
-      mask swaps per frame, which made the bar see-through mid-switch */
-   bar._glides=(bar._glides||0)+1;
-   bar.classList.add('notch-anim');
-   holdSolid(60000); /* solid for the whole glide; re-timed at the end */
    var fromX=bar._nx,start=performance.now(),dur=600;
    var frame=function(now){
     var t=Math.min(1,(now-start)/dur),u=t-1,c1=1.05;
     var f=1+(c1+1)*u*u*u+c1*u*u; /* easeOutBack: slight overshoot */
     draw(fromX+(toX-fromX)*f);
     if(t<1&&document.body.contains(bar)){bar._nraf=requestAnimationFrame(frame);return;}
-    draw(toX);bar._nraf=null;bar.classList.remove('notch-anim');
-    /* do not fade back to frosted immediately: hold solid a beat (longer
-       for the first few switches after entering the theme), then the
-       underlay eases out over .7s */
-    holdSolid(bar._glides<=3?1000:500);
+    draw(toX);bar._nraf=null;
    };
    bar._nraf=requestAnimationFrame(frame);
   }
