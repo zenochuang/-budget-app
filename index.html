@@ -2259,11 +2259,6 @@ html[data-pack="pop"] .scan-entry{background:#ffffff;color:#141414;
 }
 /* sheet: last fields can scroll clear of the sticky save bar */
 .sheet{scroll-padding-bottom:96px}
-/* AI voice settings: prompt template + copy */
-.ai-prompt{display:block;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.65;background:var(--card2);border:1px solid var(--border-soft);border-radius:14px;padding:13px 15px;margin:10px 0;color:var(--text2)}
-.voice-ver{font-size:15px;font-weight:780;margin:18px 0 6px}
-.voice-ver:first-child{margin-top:2px}
-.ai-note{display:block}
 
 /* ===== v24: editorial starfield + softer tab push ===== */
 /* --- editorial background: a sparse field of tiny stars over the pure
@@ -2939,7 +2934,7 @@ button:focus{outline:none}
 @media (prefers-reduced-motion:reduce){
  .cal-scroll.cal-in-r .cal-month,.cal-scroll.cal-in-l .cal-month{animation:none}}
 
-/* ===== v34: calendar drag paging + voice clipboard paste =====
+/* ===== v34: calendar drag paging =====
    Calendar: prev/next months sit clipped just outside the card and
    only peek in while the finger drags the track sideways; at rest
    the card still shows exactly one full month. touch-action:pan-y
@@ -2967,13 +2962,7 @@ button:focus{outline:none}
 @media (hover:hover) and (pointer:fine){
  .cal-scroll{cursor:grab}
  .cal-scroll.cal-dragging{cursor:grabbing}}
-/* ===== v35: voice paste direct-record =====
-   The paste button is the one tap left in the voice flow, so it is
-   deliberately oversized. A complete parse records immediately and
-   the toast carries a 復原 button (tappable, stays up longer);
-   only an incomplete parse still opens the form.
-   v38: no voice card on the home page any more — the paste window
-   only pops after the shortcut opens the app with its mark. */
+/* ===== toast with an action button (e.g. undo) ===== */
 .toast.has-action{pointer-events:auto;padding:8px 8px 8px 18px;gap:10px}
 .toast.has-action>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .toast .toast-action{flex:0 0 auto;min-height:42px;padding:9px 16px;
@@ -2983,75 +2972,8 @@ button:focus{outline:none}
 .toast .toast-action:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){
  .toast .toast-action:active{transform:none}}
-/* ===== v36: voice paste window on app open =====
-   iOS will not let the installed app read the clipboard silently,
-   so on open / return to foreground (when the silent read is
-   refused) this window pops up instead of making the user hunt for
-   the home button: one tap on 貼上 provides the gesture, a complete
-   parse records immediately with a 復原 toast, and only an
-   incomplete parse opens the form. Dismissing it (稍後 / X /
-   backdrop) keeps it away until the shortcut runs again. */
-.vp-head{text-align:center}
-.vp-art{width:64px;height:64px;margin:2px auto 14px;border-radius:21px;
- background:var(--accent-dim);color:var(--accent2);display:grid;place-items:center}
-.vp-head .sub{margin-bottom:18px}
-.vp-error{display:none;margin:0 0 14px;padding:10px 13px;
- border-radius:var(--r-field,14px);background:var(--danger-dim);
- color:var(--danger);font-size:13.5px;font-weight:650;line-height:1.5;text-align:left}
-.vp-error.show{display:block}
-.vp-actions .btn{min-height:58px;font-size:16.5px}
-.vp-actions .vp-paste{flex:1.7}
-.vp-actions .vp-paste:disabled{opacity:.55}
-.vp-note{color:var(--text3);font-size:13px;text-align:center;margin:12px 0 2px}
-/* ===== v40: voice pill, never suppressed =====
-   iOS drops the #voicepaste=1 mark when webapp:// foregrounds the
-   already-running home-screen app, and it refuses silent clipboard
-   reads, so the app cannot tell a shortcut return from a plain
-   open. The pill therefore shows on every entry — cold start,
-   return to foreground, focus, pageshow — plain manual opens
-   included, and it is shown synchronously before any clipboard
-   probe so a refused or hanging read can never swallow it. It
-   stays until tapped or closed with its X (which only closes it
-   for this foreground; the next entry shows it again — no
-   snooze, no quick-return or cold-start suppression). Where a
-   silent read is allowed and finds ai= content, the paste window
-   replaces the pill. One tap on the pill supplies the gesture
-   iOS needs before its own 貼上 confirmation. */
-#voice-pill{position:fixed;z-index:65;display:none;align-items:stretch;gap:2px;
- right:max(16px,calc(50% - 264px));
- bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
- max-width:calc(100vw - 32px);padding:5px;border-radius:999px;
- border:1px solid var(--border);color:var(--text);
- background:linear-gradient(155deg,var(--card2),var(--card));
- backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
- box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.12)}
-#voice-pill.show{display:flex;animation:voicePillIn .45s var(--spring)}
-@keyframes voicePillIn{from{opacity:0;transform:translateY(14px) scale(.96)}
- to{opacity:1;transform:translateY(0) scale(1)}}
-#voice-pill .vpill-main{display:flex;align-items:center;gap:9px;min-height:48px;
- min-width:0;padding:4px 8px 4px 6px;border-radius:999px;color:inherit;
- font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#voice-pill .vpill-main:disabled{opacity:.65}
-#voice-pill .vpill-ic{flex:0 0 auto;width:38px;height:38px;border-radius:50%;
- display:grid;place-items:center;background:var(--accent-dim);color:var(--accent2)}
-#voice-pill .vpill-txt{min-width:0}
-#voice-pill .vpill-txt b{display:block;font-size:14px;line-height:1.25;white-space:nowrap}
-#voice-pill .vpill-txt span{display:block;font-size:11.5px;color:var(--text2);
- margin-top:1px;line-height:1.35;white-space:nowrap}
-#voice-pill .vpill-x{flex:0 0 auto;width:44px;min-height:44px;border-radius:50%;
- display:grid;place-items:center;color:var(--text3);cursor:pointer;
- -webkit-tap-highlight-color:transparent}
-html[data-pack="porcelain"] #voice-pill{background:rgba(255,255,255,.9);
- border-color:rgba(35,39,43,.12);box-shadow:0 16px 40px rgba(38,96,140,.20)}
-html[data-pack="vivid"] #voice-pill{background:rgba(255,255,255,.94)}
-html[data-pack="pop"] #voice-pill{background:#ffffff;border:2.5px solid #141414;
- box-shadow:4px 4px 0 #141414;backdrop-filter:none;-webkit-backdrop-filter:none}
-html[data-pack="editorial"] #voice-pill{background:#141416;
- backdrop-filter:none;-webkit-backdrop-filter:none}
-html.duo-rail #voice-pill{right:calc(var(--rail-w) + 16px);
- bottom:calc(24px + var(--safe-b));max-width:calc(100vw - var(--rail-w) - 32px)}
-body.morph-open #voice-pill{opacity:0;pointer-events:none}
-@media (prefers-reduced-motion:reduce){#voice-pill.show{animation:none}}
+/* voice entry paused until phase 3: no pill, no paste window,
+   nothing pops on open or return to foreground */
 @media (prefers-reduced-motion:reduce){
  .cal-track.cal-anim{transition:none}
  .cal-scroll.cal-in-r .cal-month.cal-current,
@@ -3230,7 +3152,7 @@ html:not(.duo-rail)[data-pack="editorial"] .actionbar .btn{border-radius:6px}
 html[data-pack="porcelain"] .due-box,html[data-pack="vivid"] .due-box{border-radius:14px}
 html[data-pack="pop"] .due-box{border-radius:8px}
 html[data-pack="editorial"] .due-box{border-radius:4px}
-.scan-view,.ai-prompt,code.url{border-radius:calc(var(--r-field) - 2px)}
+.scan-view,code.url{border-radius:calc(var(--r-field) - 2px)}
 
 /* --- 3: tap targets >= 44px --- */
 .toast .toast-action{min-height:44px}
@@ -3384,7 +3306,6 @@ html.duo-rail[data-pack="porcelain"] .tab-notch-under path{
 <div id="fab-root"></div>
 <nav id="tabbar-root" aria-label="主要分頁"></nav>
 <div id="remind-banner" role="alert"><span class="rb-ic" id="rb-ic"></span><span class="rb-main"><b>今天記帳了嗎？</b><span>花一分鐘把今天的支出記下來</span></span><button class="btn primary rb-add" id="rb-add">立即記帳</button><button class="rb-x" id="rb-x" aria-label="關閉提醒"></button></div>
-<div id="voice-pill"><button type="button" class="vpill-main" id="vpill-main" aria-label="讀取剪貼簿語音記帳並存入"><span class="vpill-ic" id="vpill-ic"></span><span class="vpill-txt"><b>剛跑完語音捷徑？</b><span id="vpill-sub">點此讀取剪貼簿存入</span></span></button><button type="button" class="vpill-x" id="vpill-x" aria-label="關閉語音提示"></button></div>
 <div id="overlay-root"></div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -3671,51 +3592,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){if(
 save();
 var _now0=new Date();
 var ui={tab:'budget',prevTab:'budget',view:{type:'home'},prevView:null,homeScroll:0,selYear:_now0.getFullYear(),selMonth:_now0.getMonth()+1};
-/* voice clipboard state (v40). iOS drops the #voicepaste=1 mark
-   when webapp:// foregrounds the already-running home-screen app
-   (the whole path/fragment is ignored), and it refuses silent
-   clipboard reads, so a shortcut return is indistinguishable
-   from a plain open. Nothing is suppressed any more: every entry
-   (cold start, return to foreground, focus, pageshow) shows the
-   pill synchronously, before the clipboard probe, so the voice
-   flow always has its one tap waiting. A surviving mark or ai=
-   content the probe can read upgrades the pill to the paste
-   window. Closing the pill (X), saying 稍後, or recording an
-   entry only hides it for the current foreground; the next
-   entry shows it again. handled/dismissed signatures persist in
-   their own localStorage key (user data untouched) so the same
-   entry never records twice or re-pops the big window, but they
-   never hide the pill. The old pillSnoozeUntil / emptyCheckUntil
-   fields are read for compatibility and then cleared — v39's
-   snoozes were exactly what swallowed the pill after a shortcut
-   run. */
-var voicePasteDismissed=false;
-/* a voice check is waiting behind another sheet; re-run it when
-   the last sheet closes */
-var voicePastePending=false;
-var voiceClipState={handledSig:'',dismissedSig:'',pillSnoozeUntil:0,emptyCheckUntil:0};
-try{
- var _vcs=JSON.parse(localStorage.getItem(KEY+'-voice-clip')||'null');
- if(_vcs&&typeof _vcs==='object'){
-  voiceClipState.handledSig=String(_vcs.handledSig||'');
-  voiceClipState.dismissedSig=String(_vcs.dismissedSig||'');
-  voiceClipState.pillSnoozeUntil=0;
-  voiceClipState.emptyCheckUntil=0;
- }
-}catch(e){}
-function saveVoiceClipState(){
- try{localStorage.setItem(KEY+'-voice-clip',JSON.stringify(voiceClipState));}catch(e){}
-}
-var lastHandledClip=voiceClipState.handledSig,clipCheckBusy=false,lastClipCheck=0;
-/* ai= content a silent probe already read, waiting for the paste
-   window's confirm tap (no second system 貼上 needed for it) */
-var pendingVoiceText='',pendingVoiceSig='';
-var voiceHiddenAt=0,voiceHiddenMs=0,voicePillTimer=null,voicePillWasVisible=false;
-var voiceProbeAt=0,voiceCaptureBusy=false,voiceModalSig='',voiceModalHandled=false;
-/* pill closed (X / 稍後 / recorded) in the current foreground;
-   entry events clear it, internal re-checks respect it so the
-   pill never resurrects right after the user dealt with it */
-var voicePillClosedAt=0,voiceHandledAt=0;
+/* voice entry is paused until phase 3 (native app): no clipboard
+   checks, no pill and no paste window on open or foreground return */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fmt(n){n=+n||0;if(Math.abs(n)<0.005)n=0;var neg=n<0;var a=Math.abs(n);var s=a.toLocaleString('en-US',{minimumFractionDigits:(a%1?2:0),maximumFractionDigits:2});return (neg?'-$':'$')+s;}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -5060,18 +4938,6 @@ function packPreviewHTML(pk){
  '<span class="pp-bar"><i></i></span></span>'+
  '<span class="pp-ring num">24%</span></span>';
 }
-var AI_VOICE_PROMPT='你是記帳助理。把我說的一句話拆成一筆支出，只回一行網址參數，不要解釋、不要引號、不要空格，格式固定如下：\n'+
-'ai=1&item=品項&amount=金額&category=支項&channel=渠道&date=YYYY-MM-DD\n'+
-'規則：\n'+
-'1. amount 只填數字（新台幣），中文數字換成阿拉伯數字，例如一百五填 150、一萬二填 12000。\n'+
-'2. item 填買了什麼，簡短就好，例如咖啡、午餐、捷運。\n'+
-'3. category 從這些支項選一個最接近的：餐費、交通、購物、娛樂、醫療、學習、寵物、閒錢。都不像就填閒錢。（可改成你自己的支項名稱）\n'+
-'4. channel 從這些渠道選一個：現金、信用卡。沒提到付款方式就填現金。（可改成你自己的渠道名稱）\n'+
-'5. date：沒說日期就填今天；說昨天、前天、上週幾，就依今天日期換算成 YYYY-MM-DD。\n'+
-'6. 只輸出那一行參數，其他什麼都不要：不要解釋、不要引號、不要換行、不要用程式碼框包起來，符號一律用半形 = 和 &，不要用全形＝＆。\n'+
-'範例輸出：ai=1&item=咖啡&amount=120&category=餐費&channel=現金&date=2026-01-15\n'+
-'今天是：（在捷徑裡把這裡換成「目前日期」變數）\n'+
-'我說的話：（在捷徑裡把這裡換成「聽寫文字」結果變數）';
 function notifPerm(){return ('Notification' in window)?Notification.permission:'unsupported';}
 function reminderHTML(){
  var r=data.reminder,perm=notifPerm();
@@ -5122,20 +4988,7 @@ function themeHTML(){
  '<section class="section"><h2>示範資料</h2><p class="desc">想先看看每個功能長什麼樣子，可以載入一整套示範資料：多個支項與交易（本月和上月）、多個支付渠道（含結帳週期與繳款日）、固定支出與訂閱（已扣和未扣都有），還有一個超支的支項。載入會覆蓋現有資料，建議先匯出備份；看完用「清除示範資料」回到空白。</p>'+
  '<div class="btn-row"><button class="btn primary" id="btn-demo-load">'+icon('sparkles',19)+'載入示範資料</button><button class="btn danger" id="btn-demo-reset">'+icon('trash',19)+'清除示範資料</button></div></section>'+
  reminderHTML()+
- '<section class="section"><h2>語音記帳</h2><p class="desc">用 iPhone 捷徑說一句話就記一筆，不用手打，AI 會幫你拆好欄位。</p><div class="panel">'+
- '<div class="voice-ver">AI 版（聽得懂人話，點一下直接記錄）</div>'+
- '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App。不管捷徑是把 App 冷啟動叫醒、從背景拉回前景，還是平常手動開 App，右下角都會出現「剛跑完語音捷徑？」小提示，不會被抑制（iPhone 不准網頁 App 偷看剪貼簿、也會把網址後面的記號丟掉，分不出是不是語音開啟，所以每次開啟都出現）：點它、再點系統跳出的「貼上」允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。若 App 讀得到剪貼簿、而且是語音記帳格式（ai= 開頭），會直接跳出「語音記帳」視窗。小提示不會自己消失，點 X 只關掉這一次，下次開 App 或回前景會再出現；也可以回這一頁點下面「讀取剪貼簿語音記帳」手動讀。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。捷徑不用改，照下面設定就好。</p><ol class="steps">'+
- '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「記帳」。</li>'+
- '<li>加入動作「<b>聽寫文字</b>」。</li>'+
- '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
- '<li>加入動作「<b>拷貝到剪貼簿</b>」，拷貝的內容選「使用模型」的「<b>回應</b>」。</li>'+
- '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/#voicepaste=1</b>」（用下面的按鈕複製貼上最準）。webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari）；最後的 <b>#voicepaste=1</b> 是備用記號，iOS 有時會把它丟掉，丟掉也沒關係，App 回到前景會改看剪貼簿（見上面說明）。記帳內容走剪貼簿，不走網址，後面不要接其他參數。</li>'+
- '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App：跳出「語音記帳」視窗就點「<b>讀取並存入</b>」；只出現右下角小提示就點小提示。接著系統跳出「貼上」詢問時點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若點了小提示卻說沒有內容，先確認捷徑有跑完（「拷貝到剪貼簿」那步不能漏），再回這一頁點下面「<b>讀取剪貼簿語音記帳</b>」手動讀一次。不想現在記就點「<b>稍後</b>」或小提示的 X，下次開 App 小提示會再出現。</li></ol>'+
- '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
- '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試直接記帳（咖啡 120，可復原）</button></div>'+
- '<div class="btn-row" style="margin-top:10px"><button class="btn primary" id="btn-read-voice-clip">'+icon('mic',18)+'讀取剪貼簿語音記帳</button></div>'+
- '<div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="btn-copy-webapp">'+icon('link',18)+'複製開啟網址 webapp://budget-app-zeno.vercel.app/#voicepaste=1</button></div>'+
- '<p style="color:var(--text3);font-size:13px;margin:10px 0 0"><b>重要：固定用桌面 App 那一份。</b>資料存在開啟它的瀏覽器裡，Safari 開的和主畫面圖示開的儲存是分開的；上面的 webapp:// 網址開的就是桌面 App，帳會記在同一份。捷徑也可以綁<b>動作按鈕</b>或加到<b>桌面圖示</b>，按一下就開始聽寫。App 處理完會清掉剪貼簿裡的記帳內容，不會重複記錄。若跳出表單卻沒填，表單上方會寫實際收到什麼，照著檢查哪一步沒接好。</p></div></section>'+
+ '<section class="section"><h2>語音記帳</h2><p class="desc">第三階段（原生 App）再做，現在先不啟用，開 App 不會跳提示或視窗。目前先用手動新增，或掃電子發票 QR Code 帶入。</p></section>'+
  '<section class="section"><h2>關於</h2><p class="desc">Save Money · 資料格式版本 <span class="num">v'+data.schemaVersion+'</span>，之後升級雲端同步或上架時，備份檔可直接搬移。</p></section>';
 }
 
@@ -5514,43 +5367,6 @@ function bind(){
    toast('提醒時間改為 '+data.reminder.time);
    checkReminder();
   }
- };
- var testVoice=document.getElementById('btn-test-voice');
- if(testVoice)testVoice.onclick=function(){
-  var cur=ensureCurrentMonth();
-  var cat=guessVoiceCategory('咖啡',cur.mo.categories)||
-   cur.mo.categories.find(function(c){return c.isFree;});
-  /* same path a complete voice parse takes: record now, undo in toast */
-  recordVoiceEntry(cur.year,cur.month,cat,'咖啡',120,'cash',todayStr());
- };
- function copyForShortcut(text,msg){
-  function done(){toast(msg);}
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-   navigator.clipboard.writeText(text).then(done,function(){fallbackCopy();});
-  }else fallbackCopy();
-  function fallbackCopy(){
-   var ta=document.createElement('textarea');ta.value=text;
-   ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
-   ta.focus();ta.select();
-   try{document.execCommand('copy');done();}
-   catch(e){toast('複製失敗，請長按文字手動複製');}
-   ta.remove();
-  }
- }
- var copyAi=document.getElementById('btn-copy-ai-prompt');
- if(copyAi)copyAi.onclick=function(){
-  copyForShortcut(AI_VOICE_PROMPT,'AI 指令範本已複製，貼到捷徑「使用模型」裡');
- };
- var readVoiceClip=document.getElementById('btn-read-voice-clip');
- if(readVoiceClip)readVoiceClip.onclick=function(){
-  /* manual fallback with a real tap, so iOS shows its 貼上
-     confirmation and the clipboard can actually be read */
-  checkClipboardVoice(true,null,false,false,'settings');
- };
- var copyWebapp=document.getElementById('btn-copy-webapp');
- if(copyWebapp)copyWebapp.onclick=function(){
-  copyForShortcut('webapp://budget-app-zeno.vercel.app/#voicepaste=1',
-   '開啟網址已複製，貼到捷徑「開啟 URL」裡');
  };
 }
 /* ============ invoice QR scanner (Taiwan e-invoice) ============ */
@@ -6002,7 +5818,7 @@ function openTxSheet(year,month,catId,txId,prefill){
  var content=tx?tx.content:(prefill&&prefill.content)||'';
  var amount=tx?tx.amount:(prefill&&prefill.amount!=null?prefill.amount:'');
  var dateVal=tx?tx.date:((prefill&&prefill.date)||defaultTxDate(year,month));
- openSheet('<h3>'+(tx?'編輯收支':((prefill&&prefill.ai)?'AI 語音記帳確認':'新增收支'))+'</h3><p class="sub">'+esc(cat.name)+' · 負數金額可作退款或收入抵減</p>'+
+ openSheet('<h3>'+(tx?'編輯收支':'新增收支')+'</h3><p class="sub">'+esc(cat.name)+' · 負數金額可作退款或收入抵減</p>'+
  (tx?'':'<button type="button" class="scan-entry" id="f-scan">'+icon('camera',21)+'掃發票<span>掃電子發票 QR<br>自動填金額與日期</span></button>')+
  '<div class="scan-note'+((prefill&&(prefill.scanNote||prefill.aiNote))?' show':'')+'" id="f-scan-note">'+esc((prefill&&(prefill.aiNote||prefill.scanNote))||'')+'</div>'+
  '<div class="field" id="fw-content"><label>內容（可留空）</label><input type="text" id="f-content" placeholder="例如：午餐；留空自動填日期" value="'+esc(content)+'"></div>'+
@@ -6368,48 +6184,10 @@ document.getElementById('import-file').addEventListener('change',function(e){
  };
  reader.readAsText(file);
 });
-/* ============ voice shortcut entry ============ */
-function parseChineseAmount(s){
- var map={'零':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
- var m=s.match(/([一二兩三四五六七八九十百千萬]+)/);if(!m)return null;
- var str=m[1].replace(/萬([一二兩三四五六七八九])$/,'萬$1千').replace(/千([一二兩三四五六七八九])$/,'千$1百').replace(/百([一二兩三四五六七八九])$/,'百$1十'),total=0,section=0,num=null;
- for(var i=0;i<str.length;i++){var ch=str[i];
-   if(map[ch]!=null){num=map[ch];}
-   else if(ch==='十'){section+=(num==null?1:num)*10;num=null;}
-   else if(ch==='百'){section+=(num==null?1:num)*100;num=null;}
-   else if(ch==='千'){section+=(num==null?1:num)*1000;num=null;}
-   else if(ch==='萬'){section=(section+(num||0))*10000;total+=section;section=0;num=null;}
- }
- var val=total+section+(num||0);
- return val>0?{amount:val,raw:m[1]}:null;
-}
-function parseVoice(text){
- var amount=null,raw='';
- var cands=[],m;
- var re=/(\d+(?:\.\d+)?)\s*萬|(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/g;
- while((m=re.exec(text))!==null){
-   var val=m[1]!=null?parseFloat(m[1])*10000:parseFloat(m[2].replace(/,/g,''));
-   cands.push({amount:val,raw:m[0],index:m.index});
- }
- var pick=null;
- for(var i=0;i<cands.length;i++){
-   var before=text.slice(0,cands[i].index);
-   if(/(花了|花|付了|付|金額|總共|共|用了|用|支出|消費|是)\s*$/.test(before))pick=cands[i];
- }
- if(!pick&&cands.length)pick=cands[cands.length-1];
- if(pick){amount=pick.amount;raw=pick.raw;}
- else{var cn=parseChineseAmount(text);if(cn){amount=cn.amount;raw=cn.raw;}}
- var item=text;
- if(raw)item=item.replace(raw,' ');
- item=item.replace(/^\s*(記錄|記一筆|買了|買|付了|付)\s*/,' ')
-   .replace(/(花了|花|付了|付|用了|用|支出|消費)?\s*(新台幣|台幣|元|塊錢|塊)?\s*$/,' ')
-   .replace(/[，。、！？,.!?：:；;]/g,' ').replace(/\s+/g,' ').trim();
- return{item:item,amount:amount};
-}
-/* voice keyword -> category guessing: a rule only lands when a category
-   with a matching name actually exists this month (exact or containing
-   the alias); otherwise the entry falls back to 閒錢. Longest keyword
-   wins, so 寵物美容 beats 美容 and 咖啡豆 still counts as food. */
+/* keyword -> category guessing (used by the invoice QR scanner):
+   a rule only lands when a category with a matching name actually
+   exists this month; longest keyword wins. Voice entry itself is
+   paused until phase 3. */
 var VOICE_CAT_RULES=[
  {names:['餐費','飲食','食物','伙食','餐飲'],
   keys:['咖啡','午餐','晚餐','早餐','宵夜','飲料','餐廳','便當','麵','飯','火鍋','燒肉','壽司','披薩','漢堡','炸雞','手搖','奶茶','茶飲','甜點','蛋糕','麵包','小吃','聚餐','外送','超市','菜市場','水果','零食','啤酒','酒','便利商店','超商','全聯','家樂福','大潤發','好市多','麥當勞','肯德基','星巴克','路易莎','統一超商','全家便利']},
@@ -6459,707 +6237,6 @@ function guessVoiceCategory(text,categories){
  }
  return null;
 }
-/* fuzzy name match for AI/shortcut params: exact, then containment either
-   way (餐飲費→餐費, 國泰→國泰 CUBE 卡), then keyword rules for categories
-   and common synonyms for channels. Returns null when nothing matches. */
-function normName(s){return String(s||'').toLowerCase().replace(/[\s　\-_·・]/g,'');}
-function fuzzyByName(list,name){
- var n=normName(name);if(!n)return null;
- var exact=list.find(function(x){return normName(x.name)===n;});
- if(exact)return exact;
- var best=null,bestScore=0;
- list.forEach(function(x){
-  var xn=normName(x.name);if(xn.length<2)return;
-  var score=0;
-  if(xn.indexOf(n)>=0)score=n.length;
-  else if(n.indexOf(xn)>=0)score=xn.length;
-  if(score>bestScore){bestScore=score;best=x;}
- });
- if(bestScore>=2)return best;
- /* shared-character fallback: 餐飲費→餐費, 交通費用→交通 */
- var sharedBest=null,sharedScore=0;
- list.forEach(function(x){
-  var xn=normName(x.name);if(xn.length<2)return;
-  var shared=0,seen={};
-  for(var i=0;i<xn.length;i++){
-   if(!seen[xn[i]]&&n.indexOf(xn[i])>=0){seen[xn[i]]=1;shared++;}
-  }
-  if(shared>sharedScore){sharedScore=shared;sharedBest=x;}
- });
- return sharedScore>=2?sharedBest:null;
-}
-var CHAN_SYNONYMS=[
- {keys:['現金','cash','現鈔'],names:['現金']},
- {keys:['信用卡','刷卡','card','creditcard'],names:['信用卡','卡']},
- {keys:['linepay','line'],names:['linepay','line']},
- {keys:['銀行','帳戶','轉帳','bank'],names:['銀行','帳戶']},
- {keys:['悠遊卡','一卡通'],names:['悠遊','一卡通']}
-];
-function fuzzyChannel(name){
- var hit=fuzzyByName(data.channels,name);if(hit)return hit;
- var n=normName(name);if(!n)return null;
- for(var i=0;i<CHAN_SYNONYMS.length;i++){
-  var syn=CHAN_SYNONYMS[i];
-  if(syn.keys.some(function(k){return n.indexOf(normName(k))>=0;})){
-   var ch=data.channels.find(function(c){
-    return syn.names.some(function(sn){return normName(c.name).indexOf(normName(sn))>=0;});
-   });
-   if(ch)return ch;
-  }
- }
- return null;
-}
-function fuzzyCategory(name,categories){
- var usable=categories.filter(function(c){return !c.isFixed;});
- var hit=fuzzyByName(usable,name);if(hit)return hit;
- return guessVoiceCategory(String(name||''),categories);
-}
-/* date param: YYYY-MM-DD / YYYY/MM/DD / MM-DD / 今天 / 昨天 / 前天 */
-function parseDateParam(s){
- if(!s)return null;
- s=String(s).trim();
- var dm=s.match(/\d{4}[-/]\d{1,2}[-/]\d{1,2}/);if(dm)s=dm[0];
- var now=new Date();
- if(s==='今天'||s==='今日')return todayStr();
- if(s==='昨天'||s==='昨日')return addDaysDS(todayStr(),-1);
- if(s==='前天')return addDaysDS(todayStr(),-2);
- var m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
- if(!m){var m2=s.match(/^(\d{1,2})[-/](\d{1,2})$/);
-  if(m2)m=[s,now.getFullYear(),m2[1],m2[2]];}
- if(!m)return null;
- var y=+m[1],mo=+m[2],d=+m[3];
- if(mo<1||mo>12||d<1||d>dimOf(y,mo))return null;
- return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-}
-function ensureCurrentMonth(){
- var now=new Date(),y=now.getFullYear(),m=now.getMonth()+1;
- if(!getYear(y)){data.years.push(makeYear(y));}
- return{year:y,month:m,mo:getMonth(y,m)};
-}
-/* Shortcut / AI-model output is messy in practice: code fences, quotes,
-   newlines, full-width separators, Chinese field names, params after a
-   '#', or the spoken sentence pasted bare after '?'. Extract the known
-   fields from anywhere in the query instead of demanding a clean
-   query string, so the form still gets filled. */
-function parseShortcutParams(rawOverride){
- var raw=(rawOverride!=null)?String(rawOverride)
-  :((location.search||'').replace(/^\?/,'')+'&'+
-   (location.hash||'').replace(/^#/,''));
- /* the shortcut mark is not an entry: without this, a bare
-    #voicepaste=1 reads as spoken text and opens the form */
- raw=raw.replace(/(^|&)voicepaste(=1)?(?=&|$)/gi,'$1');
- var dec=function(t){try{return decodeURIComponent(t.replace(/\+/g,' '));}catch(e){return t;}};
- raw=dec(raw);
- /* the shortcut URL-encodes the model output as one blob, so the
-    separators arrive as %3D / %26 and need a second decode */
- if(/%3d|%26/i.test(raw))raw=dec(raw);
- /* the model returned JSON despite the prompt: parse it before the
-    quote-stripping below would break it */
- var jm=raw.match(/\{[\s\S]*\}/);
- if(jm){try{
-  var jo=JSON.parse(jm[0]),jout={};
-  ['item','amount','category','channel','date','voice'].forEach(function(k){
-   if(jo[k]!=null)jout[k]=String(jo[k]);});
-  var jmap={'品項':'item','項目':'item','內容':'item','金額':'amount',
-   '支項':'category','分類':'category','渠道':'channel',
-   '支付方式':'channel','付款方式':'channel','日期':'date'};
-  Object.keys(jmap).forEach(function(k){
-   if(jo[k]!=null&&jout[jmap[k]]==null)jout[jmap[k]]=String(jo[k]);});
-  if(jout.item||jout.amount){
-   jout.ai='1';jout._raw=raw.trim().slice(0,80);return jout;}
- }catch(e){}}
- raw=raw.replace(/```[a-z]*/gi,' ').replace(/["'“”‘’]/g,'')
-  .replace(/[＆；;｜|]/g,'&').replace(/＝/g,'=');
- var keymap={'品項':'item','項目':'item','內容':'item',
-  '金額':'amount','支項':'category','分類':'category',
-  '渠道':'channel','支付方式':'channel',
-  '付款方式':'channel','日期':'date'};
- var out={},m;
- var re=/(ai|voice|item|amount|category|channel|date|品項|項目|內容|金額|支項|分類|渠道|支付方式|付款方式|日期)\s*[:=：]\s*([^&\n\r，,、]*)/gi;
- while((m=re.exec(raw))!==null){
-  var k=keymap[m[1]]||m[1].toLowerCase();
-  var v=m[2].trim().replace(/[。.]+$/,'');
-  if(v&&out[k]==null)out[k]=v;
- }
- if(!Object.keys(out).length){
-  var txt=raw.replace(/&/g,' ').trim();
-  if(txt&&txt.length<=80&&txt.indexOf('=')<0)out.voice=txt;
- }
- /* kept for the diagnostic note when nothing could be filled */
- out._raw=raw.replace(/&+/g,'&').replace(/^&|&$/g,'').trim().slice(0,80);
- return out;
-}
-/* direct-record a parsed voice entry where the user already is (no
-   page jump, no confirm form) and offer 復原 in the toast */
-function recordVoiceEntry(yy,mm,cat,content,amount,channelId,dateVal){
- var tx={id:uid(),content:content,amount:amount,channelId:channelId,
-  date:dateVal,createdAt:Date.now()};
- cat.transactions.push(tx);save();
- var sy=window.scrollY;render();window.scrollTo(0,sy);
- var ch=channelById(channelId);
- var msg='已記錄 '+content+' '+fmt(amount)+' → '+cat.name;
- if(ch&&ch.id!=='cash')msg+=' · '+ch.name;
- if(dateVal!==todayStr())
-  msg+='（'+(+dateVal.slice(5,7))+'/'+(+dateVal.slice(8,10))+'）';
- toast(msg,{label:'復原',fn:function(){
-  var removed=false;
-  data.years.forEach(function(y){y.months.forEach(function(mo){
-   mo.categories.forEach(function(c){
-    var i=c.transactions.findIndex(function(t){return t.id===tx.id;});
-    if(i>=0){c.transactions.splice(i,1);removed=true;}
-   });});});
-  if(removed){save();var sy2=window.scrollY;render();window.scrollTo(0,sy2);
-   toast('已復原，沒有記錄');}
-  else toast('這筆已經不在了');
- }});
-}
-function handleVoiceParams(rawOverride,source){
- var q=parseShortcutParams(rawOverride);
- var voice=q.voice,item=q.item,amount=q.amount;
- var isAI=q.ai==='1'||q.ai==='true'||!!(q.category||q.channel||q.date);
- if(!voice&&!item&&!amount&&!isAI)return false;
- var parsed={item:'',amount:null};
- if(voice)parsed=parseVoice(voice);
- if(item)parsed.item=item;
- if(amount!=null&&amount!==''){
-  parsed.amount=parseFloat(String(amount).replace(/[^0-9.\-]/g,''));
-  if(isNaN(parsed.amount)){var cn=parseChineseAmount(String(amount));parsed.amount=cn?cn.amount:null;}
- }
- /* model sometimes packs the amount into the item (咖啡 120) */
- if(parsed.item&&parsed.amount==null){
-  var pv=parseVoice(parsed.item);
-  if(pv.amount!=null){parsed.amount=pv.amount;if(pv.item)parsed.item=pv.item;}
- }
- var chanName=q.channel,catName=q.category,dateParam=q.date;
- /* clear URL params first so a refresh / reopen never records
-    twice; clipboard input is cleared by the clipboard handler */
- if(source!=='clipboard'){
-  try{history.replaceState(null,'',location.pathname);}catch(e){}
- }
- if(isAI){
-  var dateVal=parseDateParam(dateParam)||todayStr();
-  var dp=parseDS(dateVal),yy=dp.getFullYear(),mm=dp.getMonth()+1;
-  ensureYear(yy);
-  var mo=getMonth(yy,mm);
-  var aiCat=catName?fuzzyCategory(catName,mo.categories)
-    :guessVoiceCategory((voice||'')+' '+parsed.item,mo.categories);
-  var catMatched=!!aiCat;
-  if(!aiCat)aiCat=mo.categories.find(function(c){return c.isFree;})||mo.categories[0];
-  var aiCh=chanName?fuzzyChannel(chanName):null;
-  var chanMatched=!!aiCh;
-  if(!aiCh)aiCh=channelById('cash');
-  /* complete parse = item + sane amount, and every field the model
-     did send resolves (category / channel / date). Complete records
-     immediately with a 復原 toast; anything missing or unmatched
-     opens the form to fill in instead of guessing silently. */
-  var itemOk=!!(parsed.item&&parsed.item.trim()&&parsed.item.trim().length<=30);
-  var amountOk=parsed.amount!=null&&isFinite(parsed.amount)&&
-   parsed.amount>0&&parsed.amount<=1000000;
-  var complete=itemOk&&amountOk&&(!catName||catMatched)&&
-   (!chanName||chanMatched)&&(!dateParam||!!parseDateParam(dateParam));
-  if(complete){
-   recordVoiceEntry(yy,mm,aiCat,parsed.item.trim(),parsed.amount,aiCh.id,dateVal);
-   return true;
-  }
-  var notes=[];
-  if(!parsed.item&&parsed.amount==null){
-   notes.push('捷徑有開啟 App，但沒收到品項和金額'+((q._raw&&q._raw!=='ai=1')
-     ?'（實際收到的是「'+q._raw+'」）':'（「使用模型」那步好像沒有回傳內容）')
-     +'。檢查捷徑順序：聽寫→使用模型→拷貝到剪貼簿（回應）→開啟 URL webapp://budget-app-zeno.vercel.app/#voicepaste=1，不要漏掉拷貝那步。也可以先手動補上。');
-  }else{
-   var missing=[];
-   if(!itemOk)missing.push('品項');
-   if(!amountOk)missing.push(parsed.amount!=null&&parsed.amount>1000000
-     ?'金額（太大，請確認）':'金額');
-   notes.push(missing.length
-    ?('還缺'+missing.join('和')+'，補上後按儲存。')
-    :'有欄位配不到，請確認後按儲存。');
-  }
-  if(catName&&!catMatched)notes.push('支項「'+catName+'」配不到現有支項，先放在「'+aiCat.name+'」，可自行改選。');
-  else if(catName&&aiCat.name!==catName)notes.push('支項「'+catName+'」已對應到「'+aiCat.name+'」。');
-  if(chanName&&!chanMatched)notes.push('渠道「'+chanName+'」配不到現有渠道，先用「'+aiCh.name+'」，可自行改選。');
-  else if(chanName&&aiCh.name!==chanName)notes.push('渠道「'+chanName+'」已對應到「'+aiCh.name+'」。');
-  if(dateParam&&!parseDateParam(dateParam))notes.push('日期「'+dateParam+'」看不懂，先用今天。');
-  ui.selYear=yy;ui.selMonth=mm;ui.tab='budget';
-  ui.view={type:'detail',year:yy,month:mm};
-  render();
-  setTimeout(function(){
-   openTxSheet(yy,mm,aiCat.id,null,{
-    content:parsed.item,amount:parsed.amount,channelId:aiCh.id,
-    date:dateVal,ai:true,aiNote:notes.join(' ')
-   });
-  },350);
-  return true;
- }
- var cur=ensureCurrentMonth();
- var cat=null;
- /* an explicit category param always wins; without one, guess from the
-    spoken/item keywords, and fall back to 閒錢 when nothing matches */
- if(catName)cat=fuzzyCategory(catName,cur.mo.categories);
- else cat=guessVoiceCategory((voice||'')+' '+parsed.item,cur.mo.categories);
- if(!cat)cat=cur.mo.categories.find(function(c){return c.isFree;});
- var ch=chanName?fuzzyChannel(chanName):null;
- var channelId=ch?ch.id:'cash';
- if(parsed.item&&parsed.amount!=null&&!isNaN(parsed.amount)&&parsed.amount!==0){
-   recordVoiceEntry(cur.year,cur.month,cat,parsed.item,parsed.amount,channelId,todayStr());
- }else{
-   ui.selYear=cur.year;ui.selMonth=cur.month;ui.view={type:'detail',year:cur.year,month:cur.month};
-   render();
-   toast('沒聽清楚金額或品項，請補上');
-   setTimeout(function(){openTxSheet(cur.year,cur.month,cat.id,null,{content:parsed.item,amount:parsed.amount,channelId:channelId});},350);
- }
- return true;
-}
-/* ============ voice clipboard intake (v40) ============
-   The shortcut copies the model response to the clipboard and
-   opens webapp://budget-app-zeno.vercel.app/#voicepaste=1, but
-   iOS ignores the path/fragment when that foregrounds the
-   already-running home-screen app, and it refuses silent
-   clipboard reads (readText needs a tap, then its own 貼上
-   confirmation). A shortcut return therefore looks exactly like
-   a plain open, so nothing is suppressed: the shortcut itself
-   needs no change, and every entry shows the pill.
-   1. Cold start, return to foreground (visibilitychange),
-      window focus, pageshow (persisted or not) and hashchange
-      all show the pill synchronously, before any clipboard
-      probe — a refused, empty, non-voice or never-settling read
-      can no longer swallow it, and neither can a snooze left by
-      an earlier ignore / X / empty check (v39's failure). The
-      pill stays until tapped or closed; X only closes it for
-      the current foreground.
-   2. A surviving #voicepaste=1 / ?voicepaste=1 mark (cold
-      start, hashchange, or a late-arriving mark after
-      foregrounding) pops the paste window instead.
-   3. A silent clipboard probe still runs on entry. Where the
-      browser allows it and finds new ai= content, the paste
-      window (with a preview; confirm uses the already-read
-      text) replaces the pill. Non-voice, already handled or
-      dismissed content leaves the pill up — one tap on it
-      supplies the gesture, iOS shows 貼上, and ai= content
-      records directly. Settings also keeps its manual
-      讀取剪貼簿語音記帳 button.
-   If a sheet is open at entry, the pill waits and appears when
-   the sheet closes. Handled content is cleared from the
-   clipboard and its signature persisted, so the same entry
-   never records twice. */
-function voiceSignal(){
- return /[?&]voicepaste=1/.test(location.search)||
-  /(^|[#&])voicepaste(=1)?($|&)/.test(location.hash);
-}
-function clearVoiceSignal(){
- if(!voiceSignal())return;
- try{
-  var q=location.search.replace(/([?&])voicepaste=1&?/,'$1')
-   .replace(/[?&]$/,'');
-  history.replaceState(null,'',location.pathname+q);
- }catch(e){}
-}
-function overlayOpen(){
- var r=document.getElementById('overlay-root');
- return !!(r&&r.children.length);
-}
-function voicePasteModalOpen(){
- var r=document.getElementById('overlay-root');
- return !!(r&&r.querySelector('[data-voice-paste="1"]'));
-}
-function voicePreviewText(text){
- var q=parseShortcutParams(text),parts=[];
- if(q.item)parts.push(q.item);
- if(q.amount!=null&&q.amount!==''){
-  var n=parseFloat(String(q.amount).replace(/[^0-9.\-]/g,''));
-  if(isFinite(n))parts.push(fmt(n));
- }
- return parts.length?'（'+parts.join(' ')+'）':'';
-}
-/* --- return pill: the iPhone fallback, never the big window --- */
-function voicePillShown(){
- var el=document.getElementById('voice-pill');
- return !!(el&&el.classList.contains('show'));
-}
-function hideVoicePill(){
- clearTimeout(voicePillTimer);voicePillTimer=null;
- var el=document.getElementById('voice-pill');
- if(el)el.classList.remove('show');
-}
-function armVoicePillTimer(){
- /* no auto-hide any more: the pill stays until tapped or closed,
-    so it cannot vanish before the user looks at the screen */
- clearTimeout(voicePillTimer);voicePillTimer=null;
-}
-function maybeShowVoicePill(kind,force){
- /* force = a real entry (cold / return / focus / pageshow /
-    hashchange): always show, however quick the return and
-    whatever happened last time — a shortcut return cannot be
-    told apart from a plain open, so plain opens get it too.
-    Non-force calls are internal re-checks (probe settling,
-    sheet closing, delayed mark check): they respect a pill the
-    user already closed or dealt with in this foreground. */
- if(document.hidden||voicePasteModalOpen())return;
- var now=Date.now();
- if(force){
-  /* focus landing right after a recording / closing is the
-     system 貼上 bubble closing, not a new entry */
-  if(kind==='focus'&&((voiceHandledAt&&now-voiceHandledAt<3000)||
-   (voicePillClosedAt&&now-voicePillClosedAt<3000)))return;
-  voicePillClosedAt=0;
- }else if(voicePillClosedAt)return;
- if(overlayOpen()){voicePastePending=true;return;}
- var el=document.getElementById('voice-pill');if(!el)return;
- el.classList.add('show');
- armVoicePillTimer();
-}
-(function(){
- var ic=document.getElementById('vpill-ic');if(ic)ic.innerHTML=icon('mic',21);
- var x=document.getElementById('vpill-x');if(x)x.innerHTML=icon('x',17);
- var main=document.getElementById('vpill-main');
- if(main)main.onclick=function(){
-  voicePillWasVisible=false;
-  checkClipboardVoice(true,null,false,false,'pill');
- };
- if(x)x.onclick=function(){
-  voicePillWasVisible=false;
-  voicePillClosedAt=Date.now();hideVoicePill();
-  toast('已關閉，下次開 App 會再出現；設定裡也可手動讀取');
- };
-})();
-/* the paste window: pops for a surviving shortcut mark, or for
-   ai= content the silent probe actually read. Never for a plain
-   open whose clipboard is unknown or non-voice. */
-function maybeShowVoicePasteModal(fromPending,capturedText){
- if(voicePasteModalOpen()){clearVoiceSignal();return true;}
- var sig=voiceSignal();
- if(capturedText){
-  if(!looksLikeVoiceParams(capturedText))return false;
-  var csig=clipSignature(capturedText);
-  if(csig===lastHandledClip||csig===voiceClipState.dismissedSig){
-   pendingVoiceText='';pendingVoiceSig='';return false;
-  }
- }
- if(overlayOpen()||document.hidden){
-  if(sig||capturedText||pendingVoiceText)voicePastePending=true;
-  return false;
- }
- if(!sig&&!capturedText)return false;
- voicePasteDismissed=true;
- voicePastePending=false;
- clearVoiceSignal();
- hideVoicePill();
- voiceModalSig=capturedText?clipSignature(capturedText):(pendingVoiceSig||'');
- voiceModalHandled=false;
- var sub=capturedText
-  ?'剪貼簿裡有一筆語音記帳'+esc(voicePreviewText(capturedText))+'。點「存入這筆」就記好，記錯可以復原。'
-  :'剛用捷徑說完？點「讀取並存入」，系統會跳出「貼上」詢問，再點一次允許就直接存入，記錯可以復原。系統那一下是 iOS 安全規定，網頁 App 不能跳過。';
- openSheet('<div class="vp-head"><div class="vp-art">'+icon('mic',30)+'</div>'+
-  '<h3>語音記帳</h3>'+
-  '<p class="sub" id="vp-sub">'+sub+'</p></div>'+
-  '<div class="vp-error" id="vp-error" role="alert"></div>'+
-  '<div class="btn-row vp-actions">'+
-  '<button type="button" class="btn ghost" id="vp-later">稍後</button>'+
-  '<button type="button" class="btn primary vp-paste" id="vp-paste">'+
-  (capturedText?'存入這筆':'讀取並存入')+'</button></div>'+
-  '<p class="vp-note">'+(capturedText
-   ?'不想現在記就點「稍後」，這個視窗不會再自動跳出；下次開 App 右下角小提示會再出現，點它就能記。'
-   :'不想現在記就點「稍後」，下次開 App 右下角小提示會再出現，點它就能記。')+'</p>',
- function(ov){
-  ov.dataset.voicePaste='1';
-  ov.querySelector('#vp-later').onclick=function(){
-   if(voiceModalSig)voiceClipState.dismissedSig=voiceModalSig;
-   voicePillClosedAt=Date.now();
-   saveVoiceClipState();
-   voiceModalSig='';pendingVoiceText='';pendingVoiceSig='';
-   closeOverlay();
-  };
-  ov.querySelector('#vp-paste').onclick=function(){
-   if(pendingVoiceText)handleClipboardText(pendingVoiceText,true,ov);
-   else checkClipboardVoice(true,ov);
-  };
-  /* a mark-opened window does not know the entry yet; a silent
-     capture (where allowed) fills in the preview and lets the
-     confirm tap skip the second system 貼上, and lets 稍後 be
-     remembered for this exact entry */
-  if(!capturedText)captureVoiceClipSilently(ov);
- });
- return true;
-}
-/* paste failed inside the window: say why in place and let the
-   user retry, instead of closing and toasting behind the overlay */
-function setVoicePasteError(ov,msg){
- var err=ov.querySelector('#vp-error');
- if(err){err.textContent=msg;err.classList.add('show');}
- var btn=ov.querySelector('#vp-paste');
- if(btn){btn.disabled=false;
-  btn.textContent=pendingVoiceText?'存入這筆':'讀取並存入';}
-}
-function looksLikeVoiceParams(text){
- if(!text||text.length>600)return false;
- var t=String(text).replace(/＝/g,'=').replace(/＆/g,'&');
- /* the copied instruction template contains the same shape with
-    placeholder values; never treat it as an entry */
- if(t.indexOf('記帳助理')>=0||/item\s*=\s*品項/.test(t)||
-    /amount\s*=\s*金額/.test(t))return false;
- var hasAI=/(^|[?&\s"'])ai\s*["']?\s*[:=]\s*["']?(1|true)\b/i.test(t);
- var hasField=/(^|[?&\s"'])(item|amount|品項|項目|內容|金額)\s*["']?\s*[:=]\s*["']?[^\s&"',}]+/i.test(t);
- return hasAI&&hasField;
-}
-function clipSignature(text){
- var s=String(text||'').trim().replace(/^[?#]/,'');
- try{s=decodeURIComponent(s);}catch(e){}
- return s.replace(/\s+/g,' ');
-}
-function clearClipboard(){
- if(!navigator.clipboard||!navigator.clipboard.writeText)return;
- /* some WebKit versions reject an empty string; a single space
-    still overwrites the entry so it cannot trigger again */
- navigator.clipboard.writeText('').catch(function(){
-  return navigator.clipboard.writeText(' ');
- }).catch(function(){});
-}
-function captureVoiceClipSilently(ov){
- if(pendingVoiceText||voiceCaptureBusy)return;
- if(!navigator.clipboard||!navigator.clipboard.readText)return;
- voiceCaptureBusy=true;
- navigator.clipboard.readText().then(function(text){
-  voiceCaptureBusy=false;
-  if(!looksLikeVoiceParams(text))return;
-  var sig=clipSignature(text);
-  if(sig===lastHandledClip)return;
-  pendingVoiceText=String(text).trim();pendingVoiceSig=sig;
-  voiceModalSig=sig;
-  if(ov&&ov.parentNode&&voicePasteModalOpen()){
-   var sub=ov.querySelector('#vp-sub');
-   if(sub)sub.innerHTML='剪貼簿裡有一筆語音記帳'+
-    esc(voicePreviewText(pendingVoiceText))+
-    '。點「存入這筆」就記好，記錯可以復原。';
-   var btn=ov.querySelector('#vp-paste');
-   if(btn&&!btn.disabled)btn.textContent='存入這筆';
-  }
- },function(){voiceCaptureBusy=false;});
-}
-function handleClipboardText(text,manual,ov,source){
- var raw=String(text||'').trim();
- if(!looksLikeVoiceParams(raw)){
-  voicePastePending=false;
-  if(source==='pill'){
-   /* clipboard has no entry right now; close for this foreground
-      only — the next entry (e.g. after the shortcut runs) shows
-      the pill again, no empty-check snooze */
-   voicePillClosedAt=Date.now();hideVoicePill();
-   toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
-  }
-  else if(ov)setVoicePasteError(ov,'剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點「讀取並存入」。');
-  else if(manual)toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
-  return false;
- }
- var sig=clipSignature(raw);
- if(sig===lastHandledClip&&!(manual&&!ov&&!source)){
-  /* already recorded (persisted across cold starts); only a
-     legacy bare manual tap may repeat an identical entry */
-  if(pendingVoiceSig===sig){pendingVoiceText='';pendingVoiceSig='';}
-  voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
-  hideVoicePill();
-  if(ov){voiceModalHandled=true;voiceModalSig='';closeOverlay();toast('這筆已經記過了');}
-  else if(manual)toast('這筆已經記過了');
-  return false;
- }
- if(overlayOpen()&&!manual){
-  /* a sheet is already up: leave the content in place and pop
-     the paste window once it closes */
-  pendingVoiceText=raw;pendingVoiceSig=sig;
-  voicePastePending=true;
-  return false;
- }
- if(voicePasteDismissed&&!manual)return false;
- lastHandledClip=sig;
- voiceClipState.handledSig=sig;
- if(voiceClipState.dismissedSig===sig)voiceClipState.dismissedSig='';
- voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
- saveVoiceClipState();
- pendingVoiceText='';pendingVoiceSig='';
- voicePastePending=false;
- voiceModalHandled=true;voiceModalSig='';
- hideVoicePill();
- clearClipboard();
- if(ov){
-  /* close the paste window first so the 復原 toast (complete) or
-     the fill-in form (incomplete) is not stacked under it */
-  closeOverlay();
-  setTimeout(function(){handleVoiceParams(raw,'clipboard');},260);
-  return true;
- }
- return handleVoiceParams(raw,'clipboard');
-}
-/* manual reads only: the paste-window button, the return pill,
-   or the settings button. Each is a real tap, so iOS can show
-   its 貼上 confirmation. Automatic checks go through the probe. */
-function checkClipboardVoice(manual,ov,force,fromPending,source){
- if(!manual){probeClipboardVoice(fromPending?'pending':'return');return;}
- if(clipCheckBusy)return;
- if(!navigator.clipboard||!navigator.clipboard.readText){
-  if(ov)setVoicePasteError(ov,'這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試。');
-  else{
-   if(source==='pill'){
-    voicePillClosedAt=Date.now();hideVoicePill();
-   }
-   toast('這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試');
-  }
-  return;
- }
- clipCheckBusy=true;
- var btn=ov?ov.querySelector('#vp-paste'):null;
- if(btn){btn.disabled=true;btn.textContent='讀取中…';}
- var pillMain=source==='pill'?document.getElementById('vpill-main'):null;
- var pillX=source==='pill'?document.getElementById('vpill-x'):null;
- var pillSub=source==='pill'?document.getElementById('vpill-sub'):null;
- if(pillMain)pillMain.disabled=true;
- if(pillX)pillX.disabled=true;
- if(pillSub)pillSub.textContent='系統跳出「貼上」時點允許…';
- /* keep the pill on screen while reading: the iOS 貼上 bubble is
-    anchored to the tapped element */
- clearTimeout(voicePillTimer);
- function restorePill(){
-  if(pillMain)pillMain.disabled=false;
-  if(pillX)pillX.disabled=false;
-  if(pillSub)pillSub.textContent='點此讀取剪貼簿存入';
- }
- navigator.clipboard.readText().then(function(text){
-  clipCheckBusy=false;restorePill();
-  handleClipboardText(text,true,ov,source);
- },function(){
-  clipCheckBusy=false;restorePill();
-  if(ov)setVoicePasteError(ov,'沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑再點「讀取並存入」。');
-  else toast('沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑');
-  if(source==='pill'&&voicePillShown())armVoicePillTimer();
- });
-}
-/* entry check: the pill goes up synchronously first (force on a
-   real entry), then a silent probe runs — new ai= content
-   upgrades the pill to the paste window, and every other
-   outcome (non-voice, handled, dismissed, refused, hanging)
-   simply leaves the pill where it is */
-function probeClipboardVoice(kind,force){
- if(document.hidden||voicePasteModalOpen())return;
- if(voiceSignal()){
-  voicePasteDismissed=false;hideVoicePill();
-  if(overlayOpen())voicePastePending=true;
-  else maybeShowVoicePasteModal(false);
-  return;
- }
- maybeShowVoicePill(kind,force);
- if(pendingVoiceText&&looksLikeVoiceParams(pendingVoiceText)){
-  var psig=pendingVoiceSig||clipSignature(pendingVoiceText);
-  if(psig===lastHandledClip||psig===voiceClipState.dismissedSig){
-   /* known entry: no big window again, pill stays as the tap */
-   pendingVoiceText='';pendingVoiceSig='';return;
-  }
-  if(overlayOpen()){voicePastePending=true;return;}
-  maybeShowVoicePasteModal(true,pendingVoiceText);
-  return;
- }
- if(overlayOpen()){voicePastePending=true;return;}
- var now=Date.now();
- if(now-voiceProbeAt<1200)return;
- voiceProbeAt=now;lastClipCheck=now;
- if(clipCheckBusy)return;
- if(!navigator.clipboard||!navigator.clipboard.readText)return;
- clipCheckBusy=true;
- navigator.clipboard.readText().then(function(text){
-  clipCheckBusy=false;
-  if(document.hidden||voicePasteModalOpen())return;
-  if(looksLikeVoiceParams(text)){
-   var sig=clipSignature(text);
-   if(sig===lastHandledClip||sig===voiceClipState.dismissedSig){
-    return; /* known entry: no big window again, pill stays */
-   }
-   pendingVoiceText=String(text).trim();pendingVoiceSig=sig;
-   if(overlayOpen()){voicePastePending=true;return;}
-   maybeShowVoicePasteModal(true,pendingVoiceText);
-  }else{
-   /* readable clipboard, no entry in it: pill stays anyway —
-      the shortcut may copy its entry a beat later, and a plain
-      open showing the pill is accepted */
-   pendingVoiceText='';pendingVoiceSig='';
-   voicePastePending=false;
-   maybeShowVoicePill(kind,false);
-  }
- },function(){
-  clipCheckBusy=false;
-  if(document.hidden||voicePasteModalOpen())return;
-  if(voiceSignal()){
-   voicePasteDismissed=false;hideVoicePill();
-   if(overlayOpen())voicePastePending=true;
-   else maybeShowVoicePasteModal(false);
-  }else maybeShowVoicePill(kind,false);
- });
-}
-function scheduleVoiceReturn(kind){
- probeClipboardVoice(kind,true);
- /* the mark can land a beat after the app foregrounds; re-check
-    for it without re-probing the clipboard, and re-assert the
-    pill in case anything hid it during the entry shuffle
-    (a pill the user already closed stays closed) */
- [700,2000].forEach(function(ms){
-  setTimeout(function(){
-   if(document.hidden||voicePasteModalOpen())return;
-   if(voiceSignal()){
-    voicePasteDismissed=false;hideVoicePill();
-    if(overlayOpen())voicePastePending=true;
-    else maybeShowVoicePasteModal(false);
-   }else maybeShowVoicePill(kind,false);
-  },ms);
- });
-}
-document.addEventListener('visibilitychange',function(){
- if(document.hidden){
-  voiceHiddenAt=Date.now();
-  voicePillWasVisible=voicePillShown();
-  hideVoicePill();
-  if(!voicePasteModalOpen())voicePasteDismissed=false;
- }else{
-  voiceHiddenMs=voiceHiddenAt?Date.now()-voiceHiddenAt:0;
-  voiceHiddenAt=0;
-  scheduleVoiceReturn('return');
- }
-});
-window.addEventListener('focus',function(){
- /* focus alone can be the only sign webapp:// foregrounded the
-    app (Siri overlay over an already-visible app fires no
-    visibilitychange), so it counts as an entry too */
- if(!document.hidden)probeClipboardVoice('focus',true);
-});
-window.addEventListener('pageshow',function(e){
- /* persisted (bfcache) or not: a pageshow is an entry either
-    way, and the cold-start call already covers first load, so
-    running it again here is harmless and idempotent */
- if(!voicePasteModalOpen())voicePasteDismissed=false;
- voiceHiddenMs=voiceHiddenAt?Date.now()-voiceHiddenAt:10000;
- voiceHiddenAt=0;
- scheduleVoiceReturn('return');
-});
-window.addEventListener('hashchange',function(){
- if(document.hidden||voicePasteModalOpen())return;
- if(voiceSignal()){
-  voicePasteDismissed=false;hideVoicePill();
-  if(overlayOpen())voicePastePending=true;
-  else maybeShowVoicePasteModal(false);
- }else probeClipboardVoice('return',true);
-});
-/* sheet closes: remember a dismissed paste window for its exact
-   entry (X / backdrop, not just 稍後), and pick up a voice check
-   that was waiting behind the sheet */
-(function(){
- var root=document.getElementById('overlay-root');
- if(!root||!window.MutationObserver)return;
- new MutationObserver(function(){
-  if(!voicePasteModalOpen()&&voiceModalSig&&!voiceModalHandled){
-   voiceClipState.dismissedSig=voiceModalSig;
-   voicePillClosedAt=Date.now();
-   saveVoiceClipState();
-   voiceModalSig='';pendingVoiceText='';pendingVoiceSig='';
-  }
-  if(!overlayOpen()&&voicePastePending&&!document.hidden)
-   setTimeout(function(){probeClipboardVoice('pending');},80);
- }).observe(root,{childList:true});
-})();
 /* ============ daily reminder ============ */
 /* Web limitation, stated in settings: while the app is open (or reopened
    after the set time) we show a system notification if permission was
@@ -7268,22 +6345,13 @@ document.addEventListener('focusin',function(e){
 detectRail();
 var autoPosted=runFixed();
 render();
-var urlVoiceRaw=((location.search||'').replace(/^\?/,'')+'&'+
- (location.hash||'').replace(/^#/,'')).replace(/^&|&$/g,'');
-var urlVoiceHandled=handleVoiceParams();
-if(urlVoiceHandled){
- lastHandledClip=clipSignature(urlVoiceRaw);
- voiceClipState.handledSig=lastHandledClip;
- voiceHandledAt=Date.now();voicePillClosedAt=voiceHandledAt;
- saveVoiceClipState();
+/* a leftover #voicepaste=1 mark from the old shortcut is ignored
+   and stripped, so opening the app never pops anything */
+if(/(^|[#&])voicepaste(=1)?($|&)/.test(location.hash)){
+ try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
 }
-else if(autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
+if(autoPosted)toast('已自動補記 '+autoPosted+' 筆固定支出');
 checkReminder();
-/* clipboard route: pill + probe now (cold start — a shortcut
-   cold-launch must get the pill too), and again on every return
-   to foreground / focus / pageshow; ai= content pops the window,
-   anything else leaves the pill up */
-if(!urlVoiceHandled)scheduleVoiceReturn('cold');
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeOverlay();});
 /* dropdown menus: native <select> popovers flip direction by the OS
    when space runs out; keep the field itself clear of the sheet's
