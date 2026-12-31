@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" id="meta-scheme" content="dark">
-<meta name="theme-color" id="meta-theme" content="#040607">
+<meta name="theme-color" id="meta-theme" content="#050b12">
 <link rel="icon" id="link-favicon" type="image/png" sizes="180x180">
 <link rel="apple-touch-icon" id="link-touch" sizes="180x180">
 <link rel="manifest" id="link-manifest">
@@ -3065,6 +3065,210 @@ html[data-pack="vivid"] #btn-theme .tab-ic-wrap .ic-3d{width:34px;height:34px;ma
 html[data-pack="vivid"] #btn-theme.on .ic-mono{opacity:0;transform:translateY(5px) scale(.66)}
 html[data-pack="vivid"] #btn-theme.on .tab-ic-wrap .ic-3d{opacity:1;transform:translateY(-7px) scale(1.05)}
 @media (prefers-reduced-motion:reduce){html[data-pack="vivid"] .tab-settings .tab-ic-wrap .ic-3d,html[data-pack="vivid"] #btn-theme .tab-ic-wrap .ic-3d{transition:none}}
+
+/* ===== v44: UI detail pass =====
+   1) no pure black / pure white: every pack sits on a tinted ladder
+      (bg -> card -> raised); dark packs lift off #000, light packs
+      drop off #fff.
+   2) concentric corners: inner radius = outer radius - inset.
+   3) every tap target >= 44px (visual size may stay smaller).
+   4) switch off state stays clearly visible in every pack.
+   5) native <select> menus flip by the OS when space runs out; JS
+      scrolls the field clear of the sheet's sticky bar so the menu
+      never opens clipped under it.
+   6) seg3 segmented control: one indicator slides across.
+   7) layered shadows: contact + mid + ambient, tinted per pack
+      (editorial stays flat by design, pop layers its hard offset).
+   8) vivid menu: selected icon pops, neighbours yield (dock-style). */
+
+/* --- 1+7: ladders + layered shadow tokens --- */
+html[data-pack="glass"]{--card:rgba(186,230,253,.06);--card2:rgba(186,230,253,.09);--card3:rgba(186,230,253,.13);
+ --shadow:0 1px 2px rgba(2,12,24,.45),0 10px 24px rgba(2,16,32,.42),0 28px 56px rgba(2,16,32,.38);
+ --shadow-sm:0 1px 2px rgba(2,12,24,.40),0 6px 16px rgba(2,16,32,.36);
+ --glass-shadow:inset 0 1px 0 rgba(255,255,255,.24),inset 1px 0 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(125,211,252,.06),0 2px 6px rgba(2,16,32,.35),0 14px 34px rgba(2,16,32,.42),0 32px 64px rgba(2,16,32,.32),0 0 36px rgba(56,189,248,.08)}
+html[data-pack="porcelain"]{--bg:#f2f4f6;
+ --shadow:0 1px 2px rgba(35,39,43,.06),0 10px 24px rgba(35,39,43,.08),0 28px 52px rgba(35,39,43,.10);
+ --shadow-sm:0 1px 2px rgba(35,39,43,.07),0 6px 16px rgba(35,39,43,.10);
+ --glass-shadow:inset 0 1px 0 #ffffff,inset 1px 0 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(35,39,43,.04),0 2px 6px rgba(35,39,43,.05),0 14px 34px rgba(35,39,43,.08),0 30px 56px rgba(35,39,43,.09)}
+html[data-pack="editorial"]{--bg:#0b0b0c;--card:#131315;--card2:#17171a;--card3:#1f1f22;
+ --accent:#f2f2f3;--accent2:#fafafa;--on-accent:#101012;--tab-accent:#f2f2f3;
+ --glass-tint:#131315;--glass-grad:linear-gradient(#141416,#101012);
+ --tab-bg:#121214;--tab-on-bg:#2a2a2d;--act-ghost-bg:#232326;--pay-fg:#101012;--logo-bg:#17171a}
+html[data-pack="vivid"]{--card3:#fffdf7;
+ --shadow:0 1px 2px rgba(120,96,40,.08),0 10px 24px rgba(120,96,40,.10),0 26px 48px rgba(120,96,40,.12);
+ --shadow-sm:0 1px 2px rgba(120,96,40,.09),0 6px 16px rgba(120,96,40,.12);
+ --glass-shadow:0 1px 2px rgba(120,96,40,.07),0 10px 26px rgba(120,96,40,.10),0 24px 44px rgba(120,96,40,.10)}
+html[data-pack="pop"]{--card:#fffdfb;--card2:#fffdfb;--card3:#fffdfb;--on-accent:#fffdfb;
+ --glass-tint:#fffdfb;--glass-grad:linear-gradient(#fffdfb,#fffdfb);
+ --glass-shadow:6px 6px 0 #141414,11px 11px 0 rgba(20,20,20,.14)}
+/* editorial ladder surfaces (bg #0b0b0c -> card #131315 -> sheet #17171a) */
+html[data-pack="editorial"] .card,html[data-pack="editorial"] .hero,html[data-pack="editorial"] .chart-card,
+html[data-pack="editorial"] .cal-scroll,html[data-pack="editorial"] .panel,html[data-pack="editorial"] .pack-card,
+html[data-pack="editorial"] .istyle-card{background-color:#131315}
+html[data-pack="editorial"] .sheet,html[data-pack="editorial"] .modal{background:#17171a}
+html[data-pack="editorial"] .sheet .btn-row{background:linear-gradient(180deg,transparent,rgba(23,23,26,.97) 34%)}
+html[data-pack="editorial"] .toast{background:#1c1c1f}
+html[data-pack="editorial"] header.top{background:rgba(11,11,12,.88)}
+html[data-pack="editorial"] #remind-banner{background:#141416}
+html[data-pack="editorial"] .remind-time-row input[type=time]{background:#17171a}
+html[data-pack="editorial"] .morph-x{background:#1c1c1f;box-shadow:none}
+html[data-pack="editorial"] .bar.over>i,html[data-pack="editorial"] .hbar.over>i,html[data-pack="editorial"] .ov-bar.over>i{
+ background:repeating-linear-gradient(45deg,#f2f2f3 0 6px,#5c5c60 6px 12px)}
+.pp-editorial{background:#0b0b0c}
+/* porcelain: frosted layers now read against the tinted base */
+.pp-porcelain{background:#f2f4f6}
+html[data-pack="porcelain"] .seg-thumb{background:#fcfdfe}
+html[data-pack="porcelain"] .actionbar{box-shadow:0 1px 2px rgba(35,39,43,.06),0 12px 28px rgba(35,39,43,.10),0 28px 52px rgba(35,39,43,.12),inset 0 1px 0 #ffffff}
+html[data-pack="porcelain"] .sheet,html[data-pack="porcelain"] .modal{
+ box-shadow:0 2px 6px rgba(35,39,43,.07),0 18px 40px rgba(35,39,43,.12),0 36px 72px rgba(35,39,43,.14),inset 0 1px 0 #ffffff}
+html[data-pack="porcelain"] .toast{box-shadow:0 1px 2px rgba(35,39,43,.08),0 10px 24px rgba(35,39,43,.12),0 24px 44px rgba(35,39,43,.14),inset 0 1px 0 #ffffff}
+html[data-pack="porcelain"] .today-btn{box-shadow:0 1px 2px rgba(35,39,43,.07),0 8px 20px rgba(35,39,43,.12),0 20px 40px rgba(35,39,43,.14),inset 0 1px 0 #ffffff}
+html[data-pack="porcelain"] .btn.primary{box-shadow:0 1px 2px rgba(35,39,43,.20),0 8px 20px rgba(35,39,43,.20),0 16px 32px rgba(35,39,43,.16),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-pack="porcelain"] .tab-plus{box-shadow:0 2px 6px rgba(35,39,43,.18),0 10px 24px rgba(35,39,43,.22),inset 0 1px 0 rgba(255,255,255,.45),0 0 0 5px rgba(242,244,246,.85)}
+/* glass bars + primary actions get the contact layer */
+html[data-pack="glass"] .tabbar,html[data-pack="glass"] .actionbar{
+ box-shadow:0 1px 2px rgba(2,12,24,.50),0 12px 28px rgba(2,16,32,.45),0 28px 56px rgba(2,16,32,.40),inset 0 1px 0 rgba(255,255,255,.17)}
+.tab-plus{box-shadow:0 2px 6px rgba(2,12,24,.35),0 12px 28px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.primary{box-shadow:0 2px 6px rgba(2,12,24,.30),0 12px 28px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.4)}
+html[data-pack="editorial"] .btn.primary{box-shadow:none}
+.swatch{box-shadow:0 1px 2px rgba(0,0,0,.25),0 6px 16px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.45)}
+.pack-card.on{box-shadow:0 0 0 1px var(--accent-dim),0 1px 2px rgba(2,12,24,.25),0 10px 28px rgba(2,12,24,.30)}
+.morph-x{box-shadow:0 2px 6px rgba(2,12,24,.28),0 12px 30px rgba(2,12,24,.30)}
+/* vivid warm-white surfaces + layered card/bar shadows */
+html[data-pack="vivid"] .tabbar,html[data-pack="vivid"] .actionbar{background:#fffdf8}
+html[data-pack="vivid"] .tabbar{box-shadow:0 -1px 2px rgba(120,96,40,.06),0 -10px 28px rgba(120,96,40,.12)}
+html[data-pack="vivid"] .card,html[data-pack="vivid"] .hero,html[data-pack="vivid"] .chart-card,
+html[data-pack="vivid"] .cal-scroll,html[data-pack="vivid"] .panel,html[data-pack="vivid"] .pack-card,
+html[data-pack="vivid"] .style-note{box-shadow:var(--glass-shadow)}
+html[data-pack="vivid"] .tab-plus{border-color:#fffdf8;
+ box-shadow:0 2px 6px rgba(120,60,90,.28),0 12px 26px rgba(190,90,160,.42)}
+html[data-pack="vivid"] .plus-badge{border-color:#fffdf8}
+/* pop warm-white surfaces + double-offset hard shadows */
+html[data-pack="pop"] .tabbar,html[data-pack="pop"] .actionbar{background:#fffdfb}
+html[data-pack="pop"] .sheet,html[data-pack="pop"] .modal{background:#fffdfb;
+ box-shadow:8px 8px 0 #141414,0 26px 52px rgba(90,0,20,.28)}
+html[data-pack="pop"] .sheet .btn-row{background:linear-gradient(180deg,transparent,#fffdfb 34%)}
+html[data-pack="pop"] .btn.ghost,html[data-pack="pop"] .pill.plain,html[data-pack="pop"] .icon-btn,
+html[data-pack="pop"] .hero-edit,html[data-pack="pop"] .istyle-card,html[data-pack="pop"] .accent-reset,
+html[data-pack="pop"] .scan-entry,html[data-pack="pop"] #remind-banner{background:#fffdfb}
+html[data-pack="pop"] .field input[type=text],html[data-pack="pop"] .field input[type=number],
+html[data-pack="pop"] .field select,html[data-pack="pop"] .field input[type=date],
+html[data-pack="pop"] .remind-time-row input[type=time]{background:#fffdfb}
+html[data-pack="pop"] .card,html[data-pack="pop"] .cal-scroll,html[data-pack="pop"] .panel,
+html[data-pack="pop"] .style-note{box-shadow:6px 6px 0 #141414,11px 11px 0 rgba(20,20,20,.14)}
+html[data-pack="pop"] .hero,html[data-pack="pop"] .chart-card{box-shadow:7px 7px 0 #141414,12px 12px 0 rgba(20,20,20,.14)}
+html[data-pack="pop"] .pack-card{box-shadow:5px 5px 0 #141414,9px 9px 0 rgba(20,20,20,.14)}
+html[data-pack="pop"] .tab-bubble{box-shadow:3px 3px 0 #141414,6px 6px 0 rgba(20,20,20,.16)}
+html[data-pack="pop"] .tab-plus{box-shadow:4px 4px 0 #141414,8px 8px 0 rgba(20,20,20,.16)}
+html[data-pack="pop"] .morph-x{box-shadow:4px 4px 0 #141414,8px 8px 0 rgba(20,20,20,.16)}
+
+/* --- 2: concentric corners (inner = outer - inset) --- */
+/* pack preview sits 14px inside the pack card */
+.pack-phone{border-radius:12px}
+html[data-pack="porcelain"] .pack-phone{border-radius:16px}
+html[data-pack="vivid"] .pack-phone{border-radius:14px}
+html[data-pack="pop"] .pack-phone{border-radius:6px}
+html[data-pack="editorial"] .pack-phone{border-radius:4px}
+.pp-porcelain .pp-main{border-radius:9px}
+/* editorial day cell inside the 8px calendar frame */
+html[data-pack="editorial"] .cal-day{border-radius:3px}
+/* editorial bars: 12px frame, 6px inset, 6px buttons */
+html:not(.duo-rail)[data-pack="editorial"] .tabbar{padding:0 6px}
+html:not(.duo-rail)[data-pack="editorial"] .actionbar{border-radius:12px;padding:6px}
+html:not(.duo-rail)[data-pack="editorial"] .actionbar .btn{border-radius:6px}
+/* full-width boxes inside sheets follow the sheet corner minus inset */
+.due-box{border-radius:12px}
+html[data-pack="porcelain"] .due-box,html[data-pack="vivid"] .due-box{border-radius:14px}
+html[data-pack="pop"] .due-box{border-radius:8px}
+html[data-pack="editorial"] .due-box{border-radius:4px}
+.scan-view,.ai-prompt,code.url{border-radius:calc(var(--r-field) - 2px)}
+
+/* --- 3: tap targets >= 44px --- */
+.toast .toast-action{min-height:44px}
+.extra-head .more{min-width:44px;min-height:44px;padding:0 10px}
+.hbar-row{min-height:48px}
+/* calendar day cells: 9px side inset keeps a 360px phone at >=44px
+   per column; short screens keep rows >=44px tall */
+.cal-month{padding-left:9px;padding-right:9px}
+@media (max-width:599px){.cal-scroll{height:clamp(372px,calc(100dvh - 468px),408px)}}
+
+/* --- 4: switch off state stays visible --- */
+.switch i{box-shadow:0 1px 3px rgba(2,12,24,.45),0 4px 10px rgba(2,12,24,.30)}
+html[data-pack="glass"] .switch::before{background:rgba(186,230,253,.16);border-color:rgba(186,230,253,.36)}
+html[data-pack="glass"] .switch i{background:#d9ecf8}
+html[data-pack="glass"] .switch.on::before{background:var(--accent);border-color:transparent}
+html[data-pack="glass"] .switch.on i{background:var(--on-accent)}
+html[data-pack="porcelain"] .switch::before{background:#dde3e7;border-color:rgba(35,39,43,.18);
+ box-shadow:inset 0 1px 2px rgba(35,39,43,.10)}
+html[data-pack="porcelain"] .switch i{background:#fdfefe;
+ box-shadow:0 1px 3px rgba(35,39,43,.28),0 4px 10px rgba(35,39,43,.16)}
+html[data-pack="vivid"] .switch::before{background:#e9dec6;border-color:rgba(28,26,23,.24);
+ box-shadow:inset 0 1px 2px rgba(120,96,40,.18)}
+html[data-pack="vivid"] .switch i{background:#fffdf7;
+ box-shadow:0 1px 3px rgba(120,96,40,.35),0 4px 10px rgba(120,96,40,.20)}
+html[data-pack="pop"] .switch::before{background:#fffdfb;border:2.5px solid #141414}
+html[data-pack="pop"] .switch i{background:#8f8f8f;box-shadow:none}
+html[data-pack="editorial"] .switch::before{background:#242427;border-color:rgba(255,255,255,.44)}
+html[data-pack="editorial"] .switch i{background:#ababb0;border-radius:2px;
+ box-shadow:0 1px 3px rgba(0,0,0,.60)}
+html[data-pack="editorial"] .switch.on::before{background:#f2f2f3;border-color:transparent}
+html[data-pack="editorial"] .switch.on i{background:#141416}
+
+/* --- 6: seg3 sliding indicator (track + one thumb that glides) --- */
+.seg3{position:relative;gap:8px;padding:4px;border-radius:calc(var(--r-field) + 4px);
+ background:var(--card2);border:1px solid var(--border-soft)}
+.seg3::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;z-index:0;
+ width:calc((100% - 16px)/2);border-radius:var(--r-field);
+ background:var(--accent-dim);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+ box-shadow:var(--shadow-sm);transition:left .48s var(--spring)}
+.seg3:has(>button:nth-child(2).on)::before{left:calc(4px + (100% - 16px)/2 + 8px)}
+.seg3:has(>button:nth-child(3))::before{width:calc((100% - 24px)/3)}
+.seg3:has(>button:nth-child(3)):has(>button:nth-child(2).on)::before{left:calc(4px + (100% - 24px)/3 + 8px)}
+.seg3:has(>button:nth-child(3).on)::before{left:calc(4px + 2*((100% - 24px)/3 + 8px))}
+html[data-pack] .seg3 button{position:relative;z-index:1;background:transparent;
+ border-color:transparent;box-shadow:none;min-height:46px;padding:8px 4px}
+html[data-pack] .seg3 button.on{background:transparent;border-color:transparent}
+html[data-pack="glass"] .seg3{background:rgba(186,230,253,.07)}
+html[data-pack="glass"] .seg3::before{background:linear-gradient(160deg,rgba(125,211,252,.30),rgba(56,189,248,.16))}
+html[data-pack="porcelain"] .seg3{background:rgba(255,255,255,.55);border-color:rgba(35,39,43,.10)}
+html[data-pack="porcelain"] .seg3::before{background:#fcfdfe;border-color:rgba(35,39,43,.14)}
+html[data-pack="vivid"] .seg3{background:#f4ead4;border-color:rgba(28,26,23,.12)}
+html[data-pack="vivid"] .seg3::before{background:#f6d94c;border:1.5px solid #191919;
+ box-shadow:0 1px 2px rgba(120,96,40,.25),0 6px 14px rgba(180,140,20,.30)}
+html[data-pack="pop"] .seg3{background:#fffdfb;border:2.5px solid #141414;border-radius:18px}
+html[data-pack="pop"] .seg3::before{background:var(--accent);border:2.5px solid #141414;
+ border-radius:14px;box-shadow:3px 3px 0 #141414}
+html[data-pack="pop"] .seg3 button{border-radius:14px}
+html[data-pack="editorial"] .seg3{background:#17171a;border-color:rgba(255,255,255,.20);border-radius:8px}
+html[data-pack="editorial"] .seg3::before{background:#f2f2f3;border-color:transparent;
+ border-radius:4px;box-shadow:none}
+html[data-pack="editorial"] .seg3 button{border-radius:4px}
+html[data-pack="editorial"] .seg3 button.on{color:#101012}
+@media (prefers-reduced-motion:reduce){.seg3::before{transition:none}}
+@supports not selector(:has(> *)){
+ .seg3::before{display:none}
+ html[data-pack] .seg3 button.on{background:var(--accent-dim);border-color:var(--accent)}
+}
+
+/* --- 8: vivid menu neighbours yield to the selected icon --- */
+html[data-pack="vivid"] .tab-ic-wrap{transition:transform .5s var(--spring)}
+html:not(.duo-rail)[data-pack="vivid"] .tab-btn.on .tab-ic-wrap{transform:scale(1.08)}
+html:not(.duo-rail)[data-pack="vivid"] .tabbar:has(#tab-budget.on) #tab-channel{
+ transform:translateX(10px) scale(.92)}
+html:not(.duo-rail)[data-pack="vivid"] .tabbar:has(#tab-channel.on) #tab-budget{
+ transform:translateX(-10px) scale(.92)}
+html:not(.duo-rail)[data-pack="vivid"] body:not(.morph-open) .tabbar:has(#tab-budget.on) .tab-plus{
+ transform:translateY(-16px) translateX(7px) scale(.96)}
+html:not(.duo-rail)[data-pack="vivid"] body:not(.morph-open) .tabbar:has(#tab-channel.on) .tab-plus{
+ transform:translateY(-16px) translateX(-7px) scale(.96)}
+html:not(.duo-rail)[data-pack="vivid"] body:not(.morph-open) .tabbar:has(#tab-budget.on) .tab-plus:active{
+ transform:translateY(-13px) translateX(7px) scale(.94)}
+html:not(.duo-rail)[data-pack="vivid"] body:not(.morph-open) .tabbar:has(#tab-channel.on) .tab-plus:active{
+ transform:translateY(-13px) translateX(-7px) scale(.94)}
+html.duo-rail[data-pack="vivid"] .tabbar:has(.on) .tab-btn:not(.on) .tab-ic-wrap,
+html.duo-rail[data-pack="vivid"] .tabbar:has(.on) .tab-settings:not(.on) .tab-ic-wrap{
+ transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){html[data-pack="vivid"] .tab-ic-wrap{transition:none}}
 </style>
 </head>
 <body>
@@ -3256,7 +3460,7 @@ var PACKS=[
 {id:'editorial',name:'極簡',accent:'#f5f5f5',colors:['#000000','#262626','#8a8a8a','#d8d8d8','#ffffff']},
 {id:'vivid',name:'繽紛',accent:'#191919',colors:['#f6d94c','#b7c99a','#f7b8d0','#bcd9f2','#cdbcf0','#141414']},
 {id:'pop',name:'撞色',accent:'#ff0034',colors:['#ff0034','#ffffff','#141414','#ff8fa3','#8f001f']}];
-var PACK_BG={glass:'#050b12',porcelain:'#ffffff',editorial:'#000000',vivid:'#f7f1e3',pop:'#ff0034'};
+var PACK_BG={glass:'#050b12',porcelain:'#f2f4f6',editorial:'#0b0b0c',vivid:'#f7f1e3',pop:'#ff0034'};
 var OLD_ACCENT_PRESETS=['#2dd4bf','#e7b958','#38bdf8','#a78bfa','#2ee6a8','#f9a8c9','#a5f3fc','#fb7185'];
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeYear(y){var months=[];for(var m=1;m<=12;m++){months.push({month:m,categories:[{id:uid()+m,name:'閒錢',icon:'sparkles',budget:0,isFree:true,transactions:[]},{id:uid()+'fx'+m,name:'固定支出',icon:'repeat',budget:0,isFixed:true,transactions:[]}]});}return{year:y,budget:30000,collapsed:false,collapsedChannel:false,months:months};}
@@ -6700,6 +6904,17 @@ checkReminder();
    app bare; check now, and again on every return to foreground */
 if(!urlVoiceHandled)checkClipboardVoice(false);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeOverlay();});
+/* dropdown menus: native <select> popovers flip direction by the OS
+   when space runs out; keep the field itself clear of the sheet's
+   sticky action bar so the menu never opens clipped under it */
+document.addEventListener('focusin',function(e){
+ var t=e.target;
+ if(!t||!t.matches||!t.matches('select,input[type="date"],input[type="time"]'))return;
+ if(!t.closest||!t.closest('.sheet'))return;
+ setTimeout(function(){
+  try{t.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'});}catch(err){}
+ },60);
+});
 window.addEventListener('resize',function(){detectRail();placeNotch();syncKeyboard();});
 window.addEventListener('orientationchange',function(){setTimeout(function(){detectRail();placeNotch();},60);});
 /* editorial only: one shooting star every ~12–20s, diagonal with a tail,
