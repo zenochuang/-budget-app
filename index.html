@@ -2971,22 +2971,13 @@ button:focus{outline:none}
 @media (hover:hover) and (pointer:fine){
  .cal-scroll{cursor:grab}
  .cal-scroll.cal-dragging{cursor:grabbing}}
-/* voice paste entry on home, shown only when iOS needs a tap before
-   the clipboard can be read */
-.voice-paste{width:100%;text-align:left;margin-bottom:14px}
-html[data-pack="vivid"] .entry-card.voice-paste{background:#fbd3e3}
 /* ===== v35: voice paste direct-record =====
    The paste button is the one tap left in the voice flow, so it is
    deliberately oversized. A complete parse records immediately and
    the toast carries a 復原 button (tappable, stays up longer);
-   only an incomplete parse still opens the form. */
-.entry-card.voice-paste{min-height:104px;padding:20px 18px;gap:15px;
- border:1.5px solid var(--accent);margin-bottom:16px}
-.entry-card.voice-paste .avatar{width:60px;height:60px;flex:0 0 60px;border-radius:20px}
-.entry-card.voice-paste .entry-name{font-size:20px}
-.entry-card.voice-paste .entry-sub{font-size:14px;line-height:1.45;
- margin-top:4px;white-space:normal}
-.entry-card.voice-paste .entry-chev{flex:0 0 auto}
+   only an incomplete parse still opens the form.
+   v38: no voice card on the home page any more — the paste window
+   only pops after the shortcut opens the app with its mark. */
 .toast.has-action{pointer-events:auto;padding:8px 8px 8px 18px;gap:10px}
 .toast.has-action>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis}
 .toast .toast-action{flex:0 0 auto;min-height:42px;padding:9px 16px;
@@ -3003,8 +2994,7 @@ html[data-pack="vivid"] .entry-card.voice-paste{background:#fbd3e3}
    the home button: one tap on 貼上 provides the gesture, a complete
    parse records immediately with a 復原 toast, and only an
    incomplete parse opens the form. Dismissing it (稍後 / X /
-   backdrop) keeps it away until the app leaves and returns; the
-   home button stays as the fallback. */
+   backdrop) keeps it away until the shortcut runs again. */
 .vp-head{text-align:center}
 .vp-art{width:64px;height:64px;margin:2px auto 14px;border-radius:21px;
  background:var(--accent-dim);color:var(--accent2);display:grid;place-items:center}
@@ -3357,15 +3347,13 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){if(
 save();
 var _now0=new Date();
 var ui={tab:'budget',prevTab:'budget',view:{type:'home'},prevView:null,homeScroll:0,selYear:_now0.getFullYear(),selMonth:_now0.getMonth()+1};
-/* voice clipboard state: hint = show the home voice button;
-   dismissed = the paste window was already shown for this
-   shortcut signal, so closing it never re-pops on its own.
-   The window only pops when the shortcut opened the app with the
-   #voicepaste=1 mark (or ?voicepaste=1) — a normal icon open or
-   return to foreground never pops it (v37; v36 popped every open
-   because the silent clipboard read is always refused on iOS). */
-var voicePasteHint=/[?&]voicepaste=1/.test(window.location.search)||
- /(^|[#&])voicepaste(=1)?($|&)/.test(window.location.hash);
+/* voice clipboard state: dismissed = the paste window was already
+   shown for this shortcut signal, so closing it never re-pops on
+   its own. No voice card on the home page (v38): the window only
+   pops when the shortcut opened the app with the #voicepaste=1
+   mark (or ?voicepaste=1) — a normal icon open or return to
+   foreground never pops it (v37; v36 popped every open because
+   the silent clipboard read is always refused on iOS). */
 var voicePasteDismissed=false;
 /* valid voice content was seen waiting behind another sheet, so
    the paste window may pop when that sheet closes */
@@ -4577,22 +4565,11 @@ function extraHTML(){
  }
  return dueCard+'<div class="card extra-card"><div class="extra-head"><h2>各渠道支出</h2><button class="more" id="btn-manage-chan">管理渠道 ›</button></div>'+rows+'</div>';
 }
-function voicePasteHTML(){
- /* always available in the installed app (where the shortcut
-    lands) so the voice entry is one tap away even when iOS
-    strips the #voicepaste=1 mark; elsewhere only with the mark */
- if(!voicePasteHint&&!(isIOSDevice()&&isStandaloneApp()))return '';
- return '<button class="card entry-card voice-paste" id="btn-voice-paste" aria-label="語音記帳">'+
- '<span class="avatar">'+styledIcon('mic',30)+'</span>'+
- '<span class="entry-main"><span class="entry-name">語音記帳</span>'+
- '<span class="entry-sub">捷徑說完後點這裡，系統跳出「貼上」再點一次就直接存入（iOS 規定要這一下）</span></span>'+
- '<span class="entry-chev">'+icon('chev',24)+'</span></button>';
-}
 function homeHTML(){
  var now=new Date();
  var isCur=ui.selYear===now.getFullYear()&&ui.selMonth===now.getMonth()+1;
  var isChan=ui.tab==='channel';
- return voicePasteHTML()+'<div class="home-grid">'+
+ return '<div class="home-grid">'+
  '<div class="home-hero" id="home-hero">'+(isChan?channelChartHTML(ui.selYear,ui.selMonth):heroHTML(ui.selYear,ui.selMonth,ui.tab,true))+'</div>'+
  '<div class="home-cal">'+calendarHTML()+
  '<button class="today-btn'+(isCur?'':' show')+'" id="btn-today" aria-label="回到今天"><span class="td-num num">'+now.getDate()+'</span>今天</button></div>'+
@@ -4783,13 +4760,13 @@ function themeHTML(){
  reminderHTML()+
  '<section class="section"><h2>語音記帳</h2><p class="desc">用 iPhone 捷徑說一句話就記一筆，不用手打，AI 會幫你拆好欄位。</p><div class="panel">'+
  '<div class="voice-ver">AI 版（聽得懂人話，點一下直接記錄）</div>'+
- '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App，App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統再跳出「貼上」詢問時點允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。平常自己開 App 不會跳這個視窗。</p><ol class="steps">'+
+ '<p class="desc" style="margin:0 0 8px">需要 <b>iPhone 15 Pro 以上、iOS 26、Apple Intelligence 已開啟</b>，並先把這個 App <b>加到主畫面</b>。AI 會拆金額、品項、支項、渠道、日期；捷徑把結果放進剪貼簿再開啟桌面 App，App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統再跳出「貼上」詢問時點允許，就直接記好，跳出「已記錄」提示，記錯點提示上的「復原」就取消。系統那一下「貼上」是 iOS 安全規定，網頁 App 不能跳過。只有缺欄位或配不到支項、渠道時，才跳表單讓你補。平常自己開 App 不會跳這個視窗，首頁也不顯示語音卡片，只有捷徑開啟才跳。</p><ol class="steps">'+
  '<li>打開 iPhone「<b>捷徑</b>」App，新增捷徑，命名例如「記帳」。</li>'+
  '<li>加入動作「<b>聽寫文字</b>」。</li>'+
  '<li>加入動作「<b>使用模型</b>」，模型選「<b>裝置端</b>」，把下面指令範本整段貼進去，並依範本最後兩行，把「目前日期」與「聽寫文字」結果換成捷徑變數。</li>'+
  '<li>加入動作「<b>拷貝到剪貼簿</b>」，拷貝的內容選「使用模型」的「<b>回應</b>」。</li>'+
  '<li>加入動作「<b>開啟 URL</b>」，網址填「<b>webapp://budget-app-zeno.vercel.app/#voicepaste=1</b>」（用下面的按鈕複製貼上最準）。webapp:// 開頭會開啟主畫面的桌面 App（不是 Safari）；最後的 <b>#voicepaste=1</b> 是告訴 App「剛跑完捷徑」的記號，有這個記號才會自動跳語音視窗，平常開 App 不會跳。記帳內容走剪貼簿，不走網址，後面不要接其他參數。</li>'+
- '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統跳出「貼上」詢問時再點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若沒跳視窗（iOS 把記號吃掉），點首頁大按鈕「<b>語音記帳</b>」一樣可以。不想現在記就點「<b>稍後</b>」。</li></ol>'+
+ '<li>之後喊「嘿 Siri，記帳」，說「<b>昨天跟朋友吃火鍋花八百五，用信用卡</b>」。回到 App 會跳出「語音記帳」視窗，點「<b>讀取並存入</b>」，系統跳出「貼上」詢問時再點允許，就直接記好並跳出「已記錄」提示（附復原按鈕）；解析不完整才跳表單補。若沒跳視窗，檢查捷徑「開啟 URL」那步的網址最後有沒有 <b>#voicepaste=1</b>，再跑一次捷徑。不想現在記就點「<b>稍後</b>」，之後重新跑一次捷徑再記。</li></ol>'+
  '<code class="ai-prompt" id="ai-prompt">'+esc(AI_VOICE_PROMPT)+'</code>'+
  '<div class="btn-row"><button class="btn primary" id="btn-copy-ai-prompt">'+icon('receipt',18)+'一鍵複製 AI 指令範本</button><button class="btn ghost" id="btn-test-voice">'+icon('mic',18)+'測試直接記帳（咖啡 120，可復原）</button></div>'+
  '<div class="btn-row" style="margin-top:10px"><button class="btn ghost" id="btn-copy-webapp">'+icon('link',18)+'複製開啟網址 webapp://budget-app-zeno.vercel.app/#voicepaste=1</button></div>'+
@@ -4929,8 +4906,6 @@ function bind(){
  var v=ui.view;
  bindExtra();
  bindCalendar();
- var voicePaste=document.getElementById('btn-voice-paste');
- if(voicePaste)voicePaste.onclick=function(){checkClipboardVoice(true);};
  var todayBtn=document.getElementById('btn-today');
  if(todayBtn)todayBtn.onclick=function(){
   var now=new Date();
@@ -6375,9 +6350,9 @@ function handleVoiceParams(rawOverride,source){
    clipboard instead and opens
    webapp://budget-app-zeno.vercel.app/#voicepaste=1. The fragment
    is only a mark saying "the shortcut just ran": when it survives
-   the open, the paste window pops by itself; when iOS strips it
-   (or the app was already running), the home 語音記帳 button is
-   the same one tap. A normal open / return to foreground has no
+   the open, the paste window pops by itself. There is no voice
+   card on the home page (v38) — nothing shows until the shortcut
+   triggers it. A normal open / return to foreground has no
    mark and never pops anything (v36 popped on every open because
    the silent clipboard read is always refused on iOS, which read
    as "the voice window appears every time I open the app").
@@ -6401,25 +6376,9 @@ function clearVoiceSignal(){
   history.replaceState(null,'',location.pathname+q);
  }catch(e){}
 }
-function isIOSDevice(){
- return /iPhone|iPad|iPod/.test(navigator.userAgent)||
-  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-}
 function overlayOpen(){
  var r=document.getElementById('overlay-root');
  return !!(r&&r.children.length);
-}
-function setVoicePasteHint(show){
- if(voicePasteHint===show)return;
- voicePasteHint=show;
- if(ui.view.type==='home'&&!overlayOpen()){
-  var sy=window.scrollY;render();window.scrollTo(0,sy);
- }
-}
-function isStandaloneApp(){
- return (window.matchMedia&&
-   window.matchMedia('(display-mode: standalone)').matches)||
-  navigator.standalone===true;
 }
 function voicePasteModalOpen(){
  var r=document.getElementById('overlay-root');
@@ -6448,7 +6407,7 @@ function maybeShowVoicePasteModal(fromPending){
   '<div class="btn-row vp-actions">'+
   '<button type="button" class="btn ghost" id="vp-later">稍後</button>'+
   '<button type="button" class="btn primary vp-paste" id="vp-paste">讀取並存入</button></div>'+
-  '<p class="vp-note">不想現在記就點「稍後」，之後點首頁「語音記帳」大按鈕也可以。</p>',
+  '<p class="vp-note">不想現在記就點「稍後」，之後重新跑一次捷徑就會再跳出這個視窗。</p>',
  function(ov){
   ov.dataset.voicePaste='1';
   ov.querySelector('#vp-later').onclick=function(){closeOverlay();};
@@ -6492,36 +6451,29 @@ function handleClipboardText(text,manual,ov){
  if(!looksLikeVoiceParams(raw)){
   voicePastePending=false;
   if(ov)setVoicePasteError(ov,'剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點「讀取並存入」。');
-  else{
-   if(manual)toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
-   setVoicePasteHint(false);
-  }
+  else if(manual)toast('剪貼簿裡沒有語音記帳內容，先跑一次捷徑再點');
   return false;
  }
  var sig=clipSignature(raw);
  if(sig===lastHandledClip&&!(manual&&!ov)){
-  /* already recorded this session; a manual home-button tap may
-     still repeat an identical entry on purpose */
+  /* already recorded this session; a manual tap in the paste
+     window may still repeat an identical entry on purpose */
   if(ov){closeOverlay();toast('這筆已經記過了');}
-  setVoicePasteHint(false);
   return false;
  }
  if(overlayOpen()&&!manual){
-  /* a sheet is already up: leave the content in place and offer
-     the paste window / button once it closes */
+  /* a sheet is already up: leave the content in place and pop
+     the paste window once it closes */
   voicePastePending=true;
-  setVoicePasteHint(true);
   return false;
  }
  if(voicePasteDismissed&&!manual){
-  /* user said 稍後 this session: never record behind their back,
-     keep the home button as the way back in */
-  setVoicePasteHint(true);
+  /* user said 稍後 this session: never record behind their back;
+     running the shortcut again is the way back in */
   return false;
  }
  lastHandledClip=sig;
  voicePastePending=false;
- setVoicePasteHint(false);
  clearClipboard();
  if(ov){
   /* close the paste window first so the 復原 toast (complete) or
@@ -6548,7 +6500,7 @@ function checkClipboardVoice(manual,ov,force,fromPending){
  if(!navigator.clipboard||!navigator.clipboard.readText){
   if(ov)setVoicePasteError(ov,'這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試。');
   else if(manual)toast('這個瀏覽器不支援讀剪貼簿，請手動新增，或更新 iOS 後再試');
-  else setVoicePasteHint(true);
+  else maybeShowVoicePasteModal(fromPending);
   return;
  }
  clipCheckBusy=true;
@@ -6563,7 +6515,6 @@ function checkClipboardVoice(manual,ov,force,fromPending){
   clipCheckBusy=false;
   if(ov)setVoicePasteError(ov,'沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑再點「讀取並存入」。');
   else if(manual)toast('沒讀到剪貼簿：系統跳出「貼上」時要點允許，或先跑一次語音捷徑');
-  setVoicePasteHint(true);
   /* silent read refused for a shortcut-marked open: pop the
      paste window so the one tap left is right there */
   if(!manual)maybeShowVoicePasteModal(fromPending);
