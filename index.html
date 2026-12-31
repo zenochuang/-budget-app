@@ -3402,12 +3402,39 @@ function periodRange(ch,year,month){
 }
 function offsetLabel(o){return o===-1?'上月':o===1?'下月':'本月';}
 function cycleLabel(ch){return offsetLabel(ch.startOffset)+ch.startDay+'號 → '+offsetLabel(ch.endOffset)+ch.endDay+'號';}
-function channelMonthTotal(ch,year,month){
- var r=periodRange(ch,year,month);var s=r.start,e=new Date(r.end.getFullYear(),r.end.getMonth(),r.end.getDate(),23,59,59);var sum=0;
+function channelRangeTotal(ch,start,end){
+ var e=new Date(end.getFullYear(),end.getMonth(),end.getDate(),23,59,59);var sum=0;
  data.years.forEach(function(y){y.months.forEach(function(mo){mo.categories.forEach(function(c){c.transactions.forEach(function(t){
-   if(t.channelId!==ch.id)return;var d=new Date(t.date+'T12:00:00');if(d>=s&&d<=e)sum+=+t.amount||0;
+   if(t.channelId!==ch.id)return;var d=new Date(t.date+'T12:00:00');if(d>=start&&d<=e)sum+=+t.amount||0;
  });});});});
  return sum;
+}
+function channelMonthTotal(ch,year,month){
+ var r=periodRange(ch,year,month);
+ return channelRangeTotal(ch,r.start,r.end);
+}
+/* A payment due in (year,month) pays for the latest billing cycle that
+   had already stopped before that payment date: what accumulated from
+   開始計算 to 停止計算 shows on the NEXT payment date after the cycle
+   ends, never on a payment date inside the cycle still accumulating.
+   e.g. cycle 本月1號→本月31號, payDay 20: January's accumulation is due
+   Feb 20, and Jan 20 shows December's. */
+function channelDue(ch,year,month){
+ var last=new Date(year,month,0).getDate();
+ var due=new Date(year,month-1,Math.min(ch.payDay,last));
+ var best=null;
+ for(var k=-4;k<=1;k++){
+  var idx=year*12+(month-1)+k;
+  var r=periodRange(ch,Math.floor(idx/12),idx%12+1);
+  if(r.end<due&&(!best||r.end>best.end))best=r;
+ }
+ return{total:channelRangeTotal(ch,best.start,best.end),start:best.start,end:best.end};
+}
+function mdLabel(d){return (d.getMonth()+1)+'/'+d.getDate();}
+function rangeLabel(r){
+ var s=mdLabel(r.start),e=mdLabel(r.end);
+ if(r.start.getFullYear()!==r.end.getFullYear()){s=r.start.getFullYear()+'/'+s;e=r.end.getFullYear()+'/'+e;}
+ return s+'–'+e;
 }
 /* ============ fixed expenses / subscriptions ============ */
 var WEEK_LBL=['日','一','二','三','四','五','六'];
@@ -4290,8 +4317,8 @@ function calMonthHTML(mm,ctx,preview){
  var first=new Date(mm.year,mm.month-1,1),startDow=first.getDay();
  var days=new Date(mm.year,mm.month,0).getDate();
  var weeks=Math.ceil((startDow+days)/7);
- var dueMap={},dueTotals={};
- if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);dueTotals[ch.id]=channelMonthTotal(ch,mm.year,mm.month);});
+ var dueMap={},dueInfo={};
+ if(isChan)data.channels.forEach(function(ch){if(!ch.payDay)return;var eff=Math.min(ch.payDay,days);(dueMap[eff]=dueMap[eff]||[]).push(ch);dueInfo[ch.id]=channelDue(ch,mm.year,mm.month);});
  var subMap={};
  calSubs.forEach(function(fx){
   fxOccurrences(fx,mm.year+'-'+String(mm.month).padStart(2,'0')+'-01',
@@ -4315,14 +4342,14 @@ function calMonthHTML(mm,ctx,preview){
   var dueList=dueMap[day]||[],payMark='';
   if(dueList.length){
    payMark=dueList.slice(0,2).map(function(ch){
-    return '<span class="pay-mark due" style="background:'+chanColor(ch)+'"><span class="due-nm">'+esc(chanAbbrev(ch.name))+'</span><span class="due-amt2 num">'+fmtCompact(dueTotals[ch.id]||0)+'</span></span>';
+    return '<span class="pay-mark due" style="background:'+chanColor(ch)+'"><span class="due-nm">'+esc(chanAbbrev(ch.name))+'</span><span class="due-amt2 num">'+fmtCompact(dueInfo[ch.id].total)+'</span></span>';
    }).join('');
    if(dueList.length>2)payMark+='<span class="pay-mark due-more multi">還有 '+(dueList.length-2)+' 個</span>';
   }
   var subList=subMap[day]||[],subMark='';
   if(subList.length===1)subMark='<span class="pay-mark sub-mark">'+esc(chanAbbrev(subList[0].name))+'</span>';
   else if(subList.length>1)subMark='<span class="pay-mark sub-mark">固定×'+subList.length+'</span>';
-  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'"'+tab+' aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name+'繳款 '+fmt(dueTotals[ch.id]||0);}).join('、')):'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
+  cells+='<button class="cal-day'+(ds===today?' today':'')+((dow===0||dow===6)?' we':'')+'" data-day="'+ds+'"'+tab+' aria-label="'+mm.month+'月'+day+'日'+(dueList.length?'，'+esc(dueList.map(function(ch){return ch.name+'繳款 '+fmt(dueInfo[ch.id].total)+'（計算期間 '+rangeLabel(dueInfo[ch.id])+'）';}).join('、')):'')+(subList.length?'，'+esc(subList.map(function(fx){return fx.name;}).join('、'))+'固定支出扣款日':'')+(entries.length?'，支出 '+fmt(sum):'')+'"><span class="dn num">'+day+'</span>'+amt+payMark+subMark+'</button>';
  }
  var isCur=mm.year===now.getFullYear()&&mm.month===now.getMonth()+1;
  var note=hasPay?'<span style="color:var(--accent2);font-weight:750">●</span> 繳款＋金額'
@@ -4565,12 +4592,13 @@ function extraHTML(){
   var total=channelMonthTotal(ch,year,month);
   return '<div class="chan-row"><span class="avatar sm">'+styledIcon(ch.icon,21)+'</span><span><span class="chan-name">'+esc(ch.name)+'</span><div class="chan-cycle num">結帳週期 '+cycleLabel(ch)+(payDayLabel(ch)?' · '+payDayLabel(ch):'')+'</div></span><span class="chan-amt num'+(total<0?' neg':'')+'">'+fmt(total)+'</span></div>';
  }).join('');
- /* this month's payments by date: 幾號、什麼渠道、要繳多少錢,
-    same 本期應繳 amount the calendar cell and day sheet show */
+ /* this month's payments by date: each amount is the cycle that stopped
+    before that payment date (see channelDue), the same amount the
+    calendar cell and day sheet show, labelled with its 計算期間 */
  var lastDay=new Date(year,month,0).getDate();
  var dues=data.channels.filter(function(ch){return !!ch.payDay;})
-  .map(function(ch){return{ch:ch,day:Math.min(ch.payDay,lastDay),
-   total:channelMonthTotal(ch,year,month)};})
+  .map(function(ch){var due=channelDue(ch,year,month);
+   return{ch:ch,day:Math.min(ch.payDay,lastDay),due:due,total:due.total};})
   .sort(function(a,b){return a.day-b.day;});
  var dueCard;
  if(dues.length){
@@ -4581,7 +4609,7 @@ function extraHTML(){
    dues.map(function(d){
     return '<div class="chan-row"><span class="due-day-badge num">'+d.day+'號</span>'+
      '<span><span class="chan-name">'+esc(d.ch.name)+'</span>'+
-     '<div class="chan-cycle num">結帳週期 '+cycleLabel(d.ch)+
+     '<div class="chan-cycle num">計算期間 '+rangeLabel(d.due)+' 累積'+
      (d.ch.payDay>lastDay?' · 每月'+d.ch.payDay+'號，本月落在'+lastDay+'號':'')+
      '</div></span>'+
      '<span class="chan-amt num'+(d.total<0?' neg':'')+'">'+fmt(d.total)+'</span></div>';
@@ -4650,7 +4678,7 @@ function manageChanHTML(){
   '<span style="margin-left:auto;display:flex;gap:2px"><button class="pencil" data-edit-chan="'+esc(ch.id)+'" aria-label="編輯渠道" style="margin:0">'+icon('pencil',19)+'</button>'+
   (ch.id!=='cash'?'<button class="trash" data-del-chan="'+esc(ch.id)+'" aria-label="刪除渠道">'+icon('trash',19)+'</button>':'')+'</span></div>';
  }).join('');
- return '<p style="color:var(--text2);font-size:14px;margin:0 0 16px">每個渠道可設定自己的結帳週期與繳款日，交易依日期自動歸到對應月份；設定繳款日後，渠道頁日曆會在那天顯示渠道名稱和應繳金額，下面也有本月繳款清單。</p>'+
+ return '<p style="color:var(--text2);font-size:14px;margin:0 0 16px">每個渠道可設定自己的結帳週期（開始計算到停止計算）與繳款日；這段期間累積的金額，會顯示在停止計算後的下一個繳款日，渠道頁日曆和本月繳款清單都會標出計算期間與應繳金額。</p>'+
  '<div class="grid cols2">'+cards+'</div>';
 }
 
@@ -5507,11 +5535,11 @@ function openDaySheet(ds){
  var dueList=ui.tab==='channel'?dueChannelsOn(year,month,+p[2]):[];
  var lastDay=new Date(year,month,0).getDate();
  var dueHTML=dueList.length?'<div class="due-box"><div class="due-head">信用卡繳款</div>'+dueList.map(function(ch){
-   var total=channelMonthTotal(ch,year,month);
-   var sub='每月'+ch.payDay+'號繳款'+(ch.payDay>lastDay?' · 本月落在'+lastDay+'號':'');
+   var due=channelDue(ch,year,month);
+   var sub='計算期間 '+rangeLabel(due)+' 累積 · 每月'+ch.payDay+'號繳款'+(ch.payDay>lastDay?' · 本月落在'+lastDay+'號':'');
    return '<div class="due-row"><span class="avatar sm" style="color:'+chanColor(ch)+';border-color:'+chanColor(ch)+'">'+styledIcon(ch.icon,20)+'</span>'+
    '<span class="due-main"><span class="due-name">'+esc(ch.name)+'</span><div class="due-sub num">'+sub+'</div></span>'+
-   '<span class="due-amt"><span>本期應繳</span><b class="num">'+fmt(total)+'</b></span></div>';
+   '<span class="due-amt"><span>本期應繳</span><b class="num">'+fmt(due.total)+'</b></span></div>';
  }).join('')+'</div>':'';
  var subDue=data.fixed.filter(function(fx){
    return fx.enabled&&fxOccurrences(fx,ds,ds).length>0;
@@ -5866,15 +5894,15 @@ function openFixedSheet(fxId,presetSub){
 function openChannelSheet(chanId){
  var ch=chanId?channelById(chanId):null;
  var state={icon:ch?ch.icon:'card'};
- openSheet('<h3>'+(ch?'編輯渠道':'新增渠道')+'</h3><p class="sub">設定結帳週期與繳款日，交易依日期自動歸期</p>'+
+ openSheet('<h3>'+(ch?'編輯渠道':'新增渠道')+'</h3><p class="sub">開始計算到停止計算累積的金額，在下一個繳款日顯示</p>'+
  '<div class="icon-preview"><span class="avatar" id="icon-preview">'+styledIcon(state.icon,30)+'</span><span style="color:var(--text2);font-size:14px">選一個圖示</span></div>'+
  '<div class="field" id="fw-name"><label>渠道名稱</label><input type="text" id="f-name" placeholder="例如：台新卡、Line Pay" value="'+(ch?esc(ch.name):'')+'"><div class="err">請輸入渠道名稱</div></div>'+
  '<div class="field"><label>結帳週期</label><div class="cycle-row">'+
- '<div><div class="cycle-lbl">起始</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="f-so">'+offsetOptions(ch?ch.startOffset:0)+'</select><select id="f-sd">'+dayOptions(ch?ch.startDay:1)+'</select></div></div>'+
- '<div><div class="cycle-lbl">結束</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="f-eo">'+offsetOptions(ch?ch.endOffset:0)+'</select><select id="f-ed">'+dayOptions(ch?ch.endDay:31)+'</select></div></div>'+
+ '<div><div class="cycle-lbl">開始計算</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="f-so">'+offsetOptions(ch?ch.startOffset:0)+'</select><select id="f-sd">'+dayOptions(ch?ch.startDay:1)+'</select></div></div>'+
+ '<div><div class="cycle-lbl">停止計算</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><select id="f-eo">'+offsetOptions(ch?ch.endOffset:0)+'</select><select id="f-ed">'+dayOptions(ch?ch.endDay:31)+'</select></div></div>'+
  '</div></div>'+
  '<div class="field"><label>繳款日（信用卡繳費日）</label><select id="f-payday" aria-label="繳款日">'+payDayOptions(ch?ch.payDay:null)+'</select>'+
- '<p style="color:var(--text3);font-size:12.5px;margin:7px 0 0">設定後，支付渠道頁日曆會在每月這天顯示這個渠道和應繳金額；天數不足的月份標在最後一天。現金可選「不設定」。</p></div>'+
+ '<p style="color:var(--text3);font-size:12.5px;margin:7px 0 0">開始計算到停止計算之間累積的金額，會顯示在停止計算後的下一個繳款日（例如本月累積的下個月繳）；天數不足的月份標在最後一天。現金可選「不設定」。</p></div>'+
  '<div class="field"><label>圖示</label>'+iconPickerHTML(CHAN_ICONS,state.icon)+'</div>'+
  sheetButtons('儲存'),
  function(ov){
@@ -5886,7 +5914,7 @@ function openChannelSheet(chanId){
      var pd=ov.querySelector('#f-payday').value;
      var vals={name:name,icon:state.icon,startOffset:+ov.querySelector('#f-so').value,startDay:+ov.querySelector('#f-sd').value,endOffset:+ov.querySelector('#f-eo').value,endDay:+ov.querySelector('#f-ed').value,payDay:pd?+pd:null};
      var rng=periodRangeSafe(vals);
-     if(rng.start>rng.end){toast('結帳週期不合理：起始日不能晚於結束日');return;}
+     if(rng.start>rng.end){toast('結帳週期不合理：開始計算不能晚於停止計算');return;}
      if(ch)Object.assign(ch,vals);else data.channels.push(Object.assign({id:uid()},vals));
      save();closeOverlay();render();toast((ch?'渠道已更新':'已新增渠道「'+name+'」')+(vals.payDay?'，每月'+vals.payDay+'號繳款':''));
    });
